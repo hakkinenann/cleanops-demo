@@ -1,3 +1,4 @@
+from app.optimizer import optimize_schedule
 from dataclasses import replace
 from app.demo_data import employees, sites, visits
 from app.optimizer import is_eligible, fits_working_hours
@@ -96,3 +97,53 @@ def test_old_reschedule():
     assert count_recent_reschedules(
         sites[1], date(2026, 12, 31)
     ) == 0
+
+def test_all_visits_covered_when_employee_absent():
+    updated_employees = [
+        replace(employee, is_absent=True)
+        if employee.id == 1
+        else employee
+        for employee in employees
+    ]
+
+    result = optimize_schedule(
+        updated_employees, sites, visits, travel_times
+    )
+
+    assert len(result) == len(visits)
+    assert all(
+        employee_id is not None
+        for employee_id in result.values()
+    )
+
+
+def test_absent_employee_gets_no_visits():
+    updated_employees = [
+        replace(employee, is_absent=True)
+        if employee.id == 1
+        else employee
+        for employee in employees
+    ]
+
+    result = optimize_schedule(
+        updated_employees, sites, visits, travel_times
+    )
+
+    assert 1 not in result.values()
+
+
+def test_no_available_employees():
+    updated_employees = [
+        replace(employee, is_absent=True)
+        for employee in employees
+    ]
+
+    result = optimize_schedule(
+        updated_employees, sites, visits, travel_times
+    )
+
+    assert len(result) == len(visits)
+    assert all(
+        employee_id is None
+        for employee_id in result.values()
+    )

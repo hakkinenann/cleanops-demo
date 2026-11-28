@@ -2,6 +2,8 @@ from datetime import date, time
 from app.models import Employee, Site, CleaningVisit
 from app.models import TravelTime, TransportMode
 from datetime import timedelta
+from ortools.sat.python import cp_model
+from itertools import combinations
 
 
 def time_to_minutes(value: time) -> int:
@@ -102,3 +104,86 @@ def count_recent_reschedules(
         for reschedule_date in site.reschedule_history
         if cutoff_date <= reschedule_date < reference_date
     )
+
+def optimize_schedule(
+    employees: list[Employee],
+    sites: list[Site],
+    visits: list[CleaningVisit],
+    travel_times: list[TravelTime]
+) -> dict[int, int | None]:
+
+    model = cp_model.CpModel()
+
+    sites_by_id = {
+        site.id: site for site in sites
+    }
+
+    assignments = {}
+
+    for employee in employees:
+        for visit in visits:
+            assignments[employee.id, visit.id] = (
+                model.new_bool_var(
+                    f"employee_{employee.id}_visit_{visit.id}"
+                )
+            )
+
+    for employee in employees:
+        for visit in visits:
+            site = sites_by_id[visit.site_id]
+
+            if (
+                not is_eligible(employee, site)
+                or not fits_working_hours(employee, visit)
+            ):
+                model.add(
+                    assignments[employee.id, visit.id] == 0
+                )
+
+    for visit in visits:
+        model.add(
+            sum(
+                assignments[employee.id, visit.id]
+                for employee in employees
+            ) <= 1
+        )
+    for employee in employees:
+        for visit_a, visit_b in combinations(visits, 2):
+
+            if not can_combine_visits(
+                employee,
+                visit_a,
+                visit_b,
+                travel_times
+            ):
+                model.add(
+                    assignments[employee.id, visit_a.id]
+                    + assignments[employee.id, visit_b.id]
+                    <= 1
+                )
+
+    model.maximize(
+    sum(assignments.values())
+    )
+    
+    solver = cp_model.CpSolver()
+    status = solver.solve(model)
+
+    if status not in (
+        cp_model.OPTIMAL,
+        cp_model.FEASIBLE
+    ):
+        raise RuntimeError("No feasible solution found")
+
+    result = {
+        visit.id: None for visit in visits
+    }
+
+    for employee in employees:
+        for visit in visits:
+            if solver.value(
+                assignments[employee.id, visit.id]
+            ):
+                result[visit.id] = employee.id
+
+    return result
