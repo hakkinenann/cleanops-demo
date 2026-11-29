@@ -3,6 +3,7 @@ from dataclasses import replace
 from app.demo_data import employees, sites, visits
 from app.optimizer import is_eligible, fits_working_hours
 from datetime import date, time
+from ortools.sat.python import cp_model
 from app.models import TransportMode, CleaningVisit, Site, TravelTime
 from app.demo_data import travel_times
 from app.optimizer import (
@@ -10,7 +11,8 @@ from app.optimizer import (
     can_combine_visits,
     count_recent_reschedules,
     optimize_schedule,
-    build_travel_lookup
+    build_travel_lookup,
+    build_travel_objective
 )
 
 travel_lookup = build_travel_lookup(travel_times)
@@ -248,4 +250,273 @@ def test_no_available_employees():
         employee_id is None
         for employee_id in result.values()
     )
+
+def test_prioritizes_frequently_rescheduled_visits():
+    test_employees = [employees[0]]
+    test_sites = [
+        replace(
+            sites[0],
+            is_complex=False,
+            reschedule_history=[]
+            ),
+        replace(
+            sites[1],
+            is_complex=False,
+            reschedule_history=[
+            date(2026, 11, 16)]
+        ),
+        replace(
+            sites[2],
+            is_complex=False,
+            reschedule_history=[
+            date(2026, 11, 5),
+            date(2026, 11, 12),
+            date(2026, 11, 20)
+            ]
+        )
+    ]
+
+    test_visits =[
+        replace(
+            visits[0],
+            start_time=time(8, 0),
+            duration_minutes = 180
+        ),
+        replace(
+            visits[1],
+            start_time=time(8, 0),
+            duration_minutes=180
+        ),
+        replace(
+            visits[2],
+            start_time=time(8, 0),
+            duration_minutes = 180
+        )
+    ]
+
+    test_travel_times = []
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        test_travel_times
+    )
+
+    assert result == {
+        1: None,
+        2: None,
+        3: 1
+    }
+
+def test_preserves_original_assignments():
+    test_employees = [employees[0], employees[1]]
+    test_sites = [
+    replace(
+        sites[0],
+        is_complex=False,
+        reschedule_history=[]
+    ),
+    replace(
+        sites[1],
+        is_complex=False,
+        reschedule_history=[]
+    )
+]   
+    test_visits = [
+            visits[0],
+            replace(
+                visits[1],
+                start_time=time(8, 0),
+                duration_minutes = 180,
+                assigned_employee_id=2
+            )
+            ]
+
+    test_travel_times = []
+
+    result = optimize_schedule(
+           test_employees,
+           test_sites,
+           test_visits,
+           test_travel_times
+    )
+   
+
+    assert result == {
+    1: 1,
+    2: 2
+    }
+
+def test_prefers_familiar_employees():
+    test_employees = [
+        employees[0],
+        employees[1]
+    ]
+
+    test_sites = [
+        replace(
+            sites[0],
+            is_complex=False,
+            familiar_employee_ids=[2],
+            reschedule_history=[]
+        )
+    ]
+
+    test_visits = [
+        replace(
+            visits[0],
+            assigned_employee_id=None
+        )
+    ]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        []
+    )
+
+    assert result == {1: 2}
+
+def test_preserves_floater_capacity():
+    test_employees = [
+        employees[0],
+        employees[1]
+    ]
+
+    test_sites = [
+        replace(
+            sites[0],
+            is_complex=False,
+            familiar_employee_ids=[1, 2],
+            reschedule_history=[]
+        )
+    ]
+
+    test_visits = [
+        replace(
+            visits[0],
+            assigned_employee_id=None
+        )
+    ]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        []
+    )
+
+    assert result == {1: 1}
+
+def test_minimizes_travel_time():
+    test_employees = [
+        replace(
+            employees[0],
+            transport_mode=TransportMode.CAR
+        ),
+        replace(
+            employees[1],
+            is_floater=False,
+            transport_mode=TransportMode.PUBLIC_TRANSPORT
+        )
+    ]
+
+    test_sites = [
+        replace(
+            sites[0],
+            is_complex=False,
+            familiar_employee_ids=[1, 2],
+            reschedule_history=[]
+        ),
+        replace(
+            sites[1],
+            is_complex=False,
+            familiar_employee_ids=[1, 2],
+            reschedule_history=[]
+        )
+    ]
+
+    test_visits = [
+        replace(
+            visits[0],
+            assigned_employee_id=1
+        ),
+        replace(
+            visits[1],
+            assigned_employee_id=None
+        )
+    ]
+
+    test_travel_times = [
+        TravelTime(
+            from_site_id=101,
+            to_site_id=102,
+            car_minutes=15,
+            public_transport_minutes=30
+        )
+    ]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        test_travel_times
+    )
+
+    assert result == {1: 1, 2: 2}
+
+def test_travel_objective_counts_only_consecutive_visits():
+    test_employees = [employees[0]]
+
+    test_visits = [
+        replace(
+            visits[0],
+            start_time=time(8, 0),
+            duration_minutes=60
+        ),
+        replace(
+            visits[1],
+            start_time=time(10, 0),
+            duration_minutes=60
+        ),
+        replace(
+            visits[2],
+            start_time=time(12, 0),
+            duration_minutes=60
+        )
+    ]
+
+    test_travel_times = [
+        TravelTime(101, 102, 15, 30),
+        TravelTime(102, 103, 20, 35),
+        TravelTime(101, 103, 40, 50)
+    ]
+
+    model = cp_model.CpModel()
+
+    assignments = {
+        (1, visit.id): model.new_bool_var(
+            f"visit_{visit.id}"
+        )
+        for visit in test_visits
+    }
+
+    for assignment in assignments.values():
+        model.add(assignment == 1)
+
+    travel_objective = build_travel_objective(
+        model,
+        test_employees,
+        test_visits,
+        assignments,
+        build_travel_lookup(test_travel_times)
+    )
+
+    solver = cp_model.CpSolver()
+    status = solver.solve(model)
+
+    assert status == cp_model.OPTIMAL
+    assert solver.value(travel_objective) == 35   
 

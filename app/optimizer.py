@@ -133,6 +133,124 @@ def count_recent_reschedules(
         if cutoff_date <= reschedule_date < reference_date
     )
 
+def maximize_and_lock(
+    model: cp_model.CpModel,
+    solver: cp_model.CpSolver,
+    objective: cp_model.LinearExpr | int
+) -> int:
+
+    model.maximize(objective)
+
+    status = solver.solve(model)
+
+    if status != cp_model.OPTIMAL:
+        raise RuntimeError(
+            "Could not find an optimal solution"
+        )
+
+    best_value = solver.value(objective)
+
+    model.add(objective == best_value)
+
+    return best_value
+
+def minimize_and_lock(
+    model: cp_model.CpModel,
+    solver: cp_model.CpSolver,
+    objective: cp_model.LinearExpr | int
+) -> int:
+    model.minimize(objective)
+
+    status = solver.solve(model)
+
+    if status != cp_model.OPTIMAL:
+        raise RuntimeError("Could not find an optimal solution")
+
+    best_value = solver.value(objective)
+    model.add(objective == best_value)
+
+    return best_value
+
+def build_travel_objective(
+    model: cp_model.CpModel,
+    employees: list[Employee],
+    visits: list[CleaningVisit],
+    assignments: dict,
+    travel_lookup: dict[tuple[int, int], TravelTime]
+) -> cp_model.LinearExpr | int:
+
+    sorted_visits = sorted(
+        visits,
+        key=lambda visit: visit.start_time
+    )
+
+    travel_terms = []
+
+    for employee in employees:
+        for i, first_visit in enumerate(sorted_visits):
+            for j in range(i + 1, len(sorted_visits)):
+                second_visit = sorted_visits[j]
+
+                if not can_combine_visits(
+                    employee,
+                    first_visit,
+                    second_visit,
+                    travel_lookup
+                ):
+                    continue
+
+                first_assignment = assignments[
+                    employee.id, first_visit.id
+                ]
+
+                second_assignment = assignments[
+                    employee.id, second_visit.id
+                ]
+
+                intermediate_assignments = [
+                    assignments[employee.id, visit.id]
+                    for visit in sorted_visits[i + 1:j]
+                ]
+
+                consecutive = model.new_bool_var(
+                    f"travel_{employee.id}_"
+                    f"{first_visit.id}_{second_visit.id}"
+                )
+
+                model.add(
+                    consecutive <= first_assignment
+                )
+
+                model.add(
+                    consecutive <= second_assignment
+                )
+
+                for intermediate in intermediate_assignments:
+                    model.add(
+                        consecutive + intermediate <= 1
+                    )
+
+                model.add(
+                    consecutive >=
+                    first_assignment
+                    + second_assignment
+                    - 1
+                    - sum(intermediate_assignments)
+                )
+
+                travel_minutes = get_travel_minutes(
+                    first_visit.site_id,
+                    second_visit.site_id,
+                    employee.transport_mode,
+                    travel_lookup
+                )
+
+                travel_terms.append(
+                    consecutive * travel_minutes
+                )
+
+    return sum(travel_terms)
+
 def optimize_schedule(
     employees: list[Employee],
     sites: list[Site],
@@ -195,19 +313,91 @@ def optimize_schedule(
                     <= 1
                 )
 
-    model.maximize(
-    sum(assignments.values())
+    solver = cp_model.CpSolver()
+
+    # Priority 1: Maximize the number of covered visits
+    covered_visits = sum(assignments.values())
+
+    maximize_and_lock(
+        model,
+        solver,
+        covered_visits
+    )
+
+    # Priority 2: Protect previously rescheduled visits
+    reschedule_counts = {
+        visit.id: count_recent_reschedules(
+            sites_by_id[visit.site_id],
+            visit.date
+        )
+        for visit in visits
+    }
+
+    reschedule_score = sum(
+        assignments[employee.id, visit.id]
+        * reschedule_counts[visit.id]
+        for employee in employees
+        for visit in visits
+    )
+
+    maximize_and_lock(
+        model,
+        solver,
+        reschedule_score
+    )
+
+    # Priority 3: Preserve original assignments
+    preserved_assignments = sum(
+        assignments[employee.id, visit.id]
+        for employee in employees
+        for visit in visits
+        if visit.assigned_employee_id == employee.id
     )
     
-    solver = cp_model.CpSolver()
-    status = solver.solve(model)
+    maximize_and_lock(
+        model,
+        solver,
+        preserved_assignments
+    )
 
-    if status not in (
-        cp_model.OPTIMAL,
-        cp_model.FEASIBLE
-    ):
-        raise RuntimeError("No feasible solution found")
+    # Priority 4: Prefer employees familiar with the site
+    familiar_assignments = sum(
+        assignments[employee.id, visit.id]
+        for employee in employees
+        for visit in visits
+        if employee.id in sites_by_id[visit.site_id].familiar_employee_ids
+    )
 
+    maximize_and_lock(model, solver, familiar_assignments)
+    
+    # Priority 5: Preserve floater capacity
+    floater_minutes = sum(
+        assignments[employee.id, visit.id]
+        * visit.duration_minutes
+        for employee in employees
+        for visit in visits
+        if employee.is_floater
+    )
+
+    minimize_and_lock(model, solver, floater_minutes)
+
+# Priority 6: Minimize total travel time
+    total_travel_minutes = build_travel_objective(
+        model,
+        employees,
+        visits,
+        assignments,
+        travel_lookup
+    )
+
+    minimize_and_lock(
+        model,
+        solver,
+        total_travel_minutes
+    )
+
+
+    
     result = {
         visit.id: None for visit in visits
     }
@@ -221,3 +411,4 @@ def optimize_schedule(
                 break
 
     return result
+
