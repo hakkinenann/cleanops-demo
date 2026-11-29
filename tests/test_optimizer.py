@@ -1,14 +1,15 @@
-from app.optimizer import optimize_schedule
+import pytest
 from dataclasses import replace
 from app.demo_data import employees, sites, visits
 from app.optimizer import is_eligible, fits_working_hours
 from datetime import date, time
-from app.models import TransportMode
+from app.models import TransportMode, CleaningVisit, Site
 from app.demo_data import travel_times
 from app.optimizer import (
     get_travel_minutes,
     can_combine_visits,
-    count_recent_reschedules
+    count_recent_reschedules,
+    optimize_schedule
 )
 
 
@@ -69,6 +70,18 @@ def test_visits_with_enough_travel_time():
         employees[0], visits[0], visits[1], travel_times
     )
 
+@pytest.mark.parametrize("duration", [-60, 0])
+def test_invalid_visit_duration(duration):
+    with pytest.raises(ValueError):
+        CleaningVisit(
+            id=1,
+            site_id=101,
+            date=date(2026, 11, 30),
+            start_time=time(8, 0),
+            duration_minutes=duration,
+            assigned_employee_id=1
+        )
+
 
 def test_overlapping_visits():
     assert not can_combine_visits(
@@ -97,6 +110,43 @@ def test_old_reschedule():
     assert count_recent_reschedules(
         sites[1], date(2026, 12, 31)
     ) == 0
+
+def test_negative_reschedule_period():
+    site = Site(
+        id=101,
+        name="Site A",
+        regular_employee_id=1
+    )
+
+    with pytest.raises(ValueError):
+        count_recent_reschedules(
+            site,
+            date(2026, 11, 30),
+            days=-1
+        )
+
+def test_optimize_schedule_rejects_multiple_dates():
+    visits = [
+        CleaningVisit(
+            id=1,
+            site_id=101,
+            date=date(2026, 11, 30),
+            start_time=time(8, 0),
+            duration_minutes=180,
+            assigned_employee_id=1
+        ),
+        CleaningVisit(
+            id=2,
+            site_id=102,
+            date=date(2026, 12, 1),
+            start_time=time(12, 0),
+            duration_minutes=180,
+            assigned_employee_id=1
+        )
+    ]
+
+    with pytest.raises(ValueError):
+        optimize_schedule([], [], visits, [])
 
 def test_all_visits_covered_when_employee_absent():
     updated_employees = [
@@ -147,3 +197,4 @@ def test_no_available_employees():
         employee_id is None
         for employee_id in result.values()
     )
+

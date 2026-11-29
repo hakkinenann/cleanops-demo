@@ -6,8 +6,8 @@ from ortools.sat.python import cp_model
 from itertools import combinations
 
 
-def time_to_minutes(value: time) -> int:
-    return value.hour * 60 + value.minute
+def time_to_minutes(clock_time: time) -> int:
+    return clock_time.hour * 60 + clock_time.minute
 
 
 def is_eligible(employee: Employee, site: Site) -> bool:
@@ -96,6 +96,8 @@ def count_recent_reschedules(
     reference_date: date,
     days: int = 30
 ) -> int:
+    if days < 0:
+        raise ValueError("Days must be non-negative")
 
     cutoff_date = reference_date - timedelta(days=days)
 
@@ -111,7 +113,10 @@ def optimize_schedule(
     visits: list[CleaningVisit],
     travel_times: list[TravelTime]
 ) -> dict[int, int | None]:
-
+    visit_dates = {visit.date for visit in visits}
+    if len(visit_dates) > 1:
+        raise ValueError("All visits must belong to the same date")
+    
     model = cp_model.CpModel()
 
     sites_by_id = {

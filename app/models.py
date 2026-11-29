@@ -45,6 +45,10 @@ class CleaningVisit:
     duration_minutes: int
     assigned_employee_id: int | None
 
+    def __post_init__(self):
+        if self.duration_minutes <= 0:
+            raise ValueError("Visit duration must be positive")
+
 @dataclass
 class TravelTime:
     from_site_id: int
