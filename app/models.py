@@ -55,3 +55,7 @@ class TravelTime:
     to_site_id: int
     car_minutes: int
     public_transport_minutes: int
+
+    def __post_init__(self):
+        if self.car_minutes < 0 or self.public_transport_minutes < 0:
+            raise ValueError("Travel time must be non-negative")

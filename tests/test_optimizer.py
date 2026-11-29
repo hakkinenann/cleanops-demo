@@ -3,15 +3,17 @@ from dataclasses import replace
 from app.demo_data import employees, sites, visits
 from app.optimizer import is_eligible, fits_working_hours
 from datetime import date, time
-from app.models import TransportMode, CleaningVisit, Site
+from app.models import TransportMode, CleaningVisit, Site, TravelTime
 from app.demo_data import travel_times
 from app.optimizer import (
     get_travel_minutes,
     can_combine_visits,
     count_recent_reschedules,
-    optimize_schedule
+    optimize_schedule,
+    build_travel_lookup
 )
 
+travel_lookup = build_travel_lookup(travel_times)
 
 def test_regular_site_accepts_unfamiliar_employee():
     assert is_eligible(employees[2], sites[0])
@@ -47,7 +49,7 @@ def test_visit_starts_too_early():
 
 def test_car_travel_time():
     assert get_travel_minutes(
-        101, 102, TransportMode.CAR, travel_times
+        101, 102, TransportMode.CAR, travel_lookup
     ) == 15
 
 
@@ -55,19 +57,28 @@ def test_public_transport_travel_time():
     assert get_travel_minutes(
         101, 102,
         TransportMode.PUBLIC_TRANSPORT,
-        travel_times
+        travel_lookup
     ) == 30
 
 
 def test_reverse_travel_time():
     assert get_travel_minutes(
-        102, 101, TransportMode.CAR, travel_times
+        102, 101, TransportMode.CAR, travel_lookup
     ) == 15
+
+def test_travel_lookup_rejects_reversed_duplicate():
+    travel_times = [
+        TravelTime(101, 102, 15, 30),
+        TravelTime(102, 101, 20, 35)
+    ]
+
+    with pytest.raises(ValueError, match="Duplicate travel time"):
+        build_travel_lookup(travel_times)
 
 
 def test_visits_with_enough_travel_time():
     assert can_combine_visits(
-        employees[0], visits[0], visits[1], travel_times
+        employees[0], visits[0], visits[1], travel_lookup
     )
 
 @pytest.mark.parametrize("duration", [-60, 0])
@@ -85,7 +96,7 @@ def test_invalid_visit_duration(duration):
 
 def test_overlapping_visits():
     assert not can_combine_visits(
-        employees[0], visits[0], visits[2], travel_times
+        employees[0], visits[0], visits[2], travel_lookup
     )
 
 
@@ -96,8 +107,48 @@ def test_insufficient_travel_time():
     )
 
     assert not can_combine_visits(
-        employees[1], visits[0], second_visit, travel_times
+        employees[1], visits[0], second_visit, travel_lookup
     )
+
+def test_missing_travel_time():
+    with pytest.raises(ValueError, match="Missing travel time"):
+        get_travel_minutes(
+            101, 102, TransportMode.CAR, {}
+        )
+
+def test_unsupported_transport_mode():
+    with pytest.raises(ValueError, match="Unsupported transport mode"):
+        get_travel_minutes(
+            101, 102, "bicycle", travel_lookup
+        )
+
+@pytest.mark.parametrize(
+    "car_minutes, public_transport_minutes",
+    [
+        (-10, 20),
+        (10, -20),
+        (-10, -20)
+    ]
+)
+def test_negative_travel_time(
+    car_minutes,
+    public_transport_minutes
+):
+    with pytest.raises(ValueError, match="Travel time must be non-negative"):
+        TravelTime(
+            101, 102,
+            car_minutes,
+            public_transport_minutes
+        )
+
+def test_zero_travel_time():
+    lookup = build_travel_lookup([
+        TravelTime(101, 102, 0, 0)
+    ])
+
+    assert get_travel_minutes(
+        101, 102, TransportMode.CAR, lookup
+    ) == 0
 
 
 def test_recent_reschedule():

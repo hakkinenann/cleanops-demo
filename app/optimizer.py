@@ -39,36 +39,59 @@ def get_travel_minutes(
     from_site_id: int,
     to_site_id: int,
     transport_mode: TransportMode,
-    travel_times: list[TravelTime]
+    travel_lookup: dict[tuple[int, int], TravelTime]
 ) -> int:
 
     if from_site_id == to_site_id:
         return 0
 
-    for travel in travel_times:
-        if (
-            travel.from_site_id == from_site_id
-            and travel.to_site_id == to_site_id
-        ) or (
-            travel.from_site_id == to_site_id
-            and travel.to_site_id == from_site_id
-        ):
-            if transport_mode == TransportMode.CAR:
-                return travel.car_minutes
+    key = tuple(sorted([from_site_id, to_site_id]))
+    travel = travel_lookup.get(key)
 
-            return travel.public_transport_minutes
+    if travel is None:
+        raise ValueError(
+            f"Missing travel time between "
+            f"{from_site_id} and {to_site_id}"
+        )
+
+    if transport_mode == TransportMode.CAR:
+        return travel.car_minutes
+
+    if transport_mode == TransportMode.PUBLIC_TRANSPORT:
+        return travel.public_transport_minutes
 
     raise ValueError(
-        f"Missing travel time between "
-        f"{from_site_id} and {to_site_id}"
+        f"Unsupported transport mode: {transport_mode}"
     )
+
+def build_travel_lookup(
+    travel_times: list[TravelTime]
+) -> dict[tuple[int, int], TravelTime]:
+
+    lookup = {}
+
+    for travel in travel_times:
+        key = tuple(sorted([
+            travel.from_site_id,
+            travel.to_site_id
+        ]))
+
+        if key in lookup:
+            raise ValueError(f"Duplicate travel time for {key}")
+
+        lookup[key] = travel
+
+    return lookup
 
 def can_combine_visits(
     employee: Employee,
     visit_a: CleaningVisit,
     visit_b: CleaningVisit,
-    travel_times: list[TravelTime]
+    travel_lookup: dict[tuple[int, int], TravelTime]
 ) -> bool:
+
+    if visit_a.date != visit_b.date:
+        raise ValueError("Visits must belong to the same date")
 
     first, second = sorted(
         [visit_a, visit_b],
@@ -82,11 +105,14 @@ def can_combine_visits(
 
     second_start = time_to_minutes(second.start_time)
 
+    if first_end > second_start:
+        return False
+
     travel_minutes = get_travel_minutes(
         first.site_id,
         second.site_id,
         employee.transport_mode,
-        travel_times
+        travel_lookup
     )
 
     return first_end + travel_minutes <= second_start
@@ -116,6 +142,8 @@ def optimize_schedule(
     visit_dates = {visit.date for visit in visits}
     if len(visit_dates) > 1:
         raise ValueError("All visits must belong to the same date")
+
+    travel_lookup = build_travel_lookup(travel_times)
     
     model = cp_model.CpModel()
 
@@ -159,7 +187,7 @@ def optimize_schedule(
                 employee,
                 visit_a,
                 visit_b,
-                travel_times
+                travel_lookup
             ):
                 model.add(
                     assignments[employee.id, visit_a.id]
@@ -184,11 +212,12 @@ def optimize_schedule(
         visit.id: None for visit in visits
     }
 
-    for employee in employees:
-        for visit in visits:
+    for visit in visits:
+        for employee in employees:
             if solver.value(
                 assignments[employee.id, visit.id]
             ):
                 result[visit.id] = employee.id
+                break
 
     return result
