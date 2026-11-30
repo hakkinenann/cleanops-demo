@@ -1,3 +1,6 @@
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from dataclasses import replace
 from datetime import date, timedelta
 from threading import RLock
@@ -25,6 +28,14 @@ app = FastAPI(
     title="CleanOps Demo",
     description="Daily cleaning operations and absence management",
     version="0.1.0"
+)
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=STATIC_DIR),
+    name="static"
 )
 
 
@@ -94,11 +105,7 @@ def clear_daily_proposals(selected_date: date) -> None:
 
 @app.get("/")
 def root():
-
-    return {
-        "name": "CleanOps Demo",
-        "status": "running"
-    }
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/api/dates")

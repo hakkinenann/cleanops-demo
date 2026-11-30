@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>CleanOps – Päivittäinen työnjohto</title>
+
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">CleanOps <span>DEMO</span></div>
+    <span>Päivittäinen työnjohto</span>
+</header>
+
+<main>
+
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">TYÖNJOHDON TYÖPÖYTÄ</p>
+            <h1>Päivän aikataulu</h1>
+            <p class="muted">
+                Hallitse siivouskohteita ja poissaoloja.
+            </p>
+        </div>
+
+        <div class="toolbar">
+            <label for="date-select">Päivämäärä</label>
+            <select id="date-select"></select>
+
+            <button id="reset-button" class="secondary">
+                Palauta demotilanne
+            </button>
+        </div>
+    </section>
+
+    <div id="notification" role="status" hidden></div>
+
+    <section class="stats">
+        <article class="stat">
+            <span>Siivouskohteita</span>
+            <strong id="total-visits">–</strong>
+        </article>
+
+        <article class="stat">
+            <span>Työvuorossa</span>
+            <strong id="working-employees">–</strong>
+        </article>
+
+        <article class="stat">
+            <span>Poissaolot</span>
+            <strong id="absent-employees">–</strong>
+        </article>
+
+        <article class="stat">
+            <span>Ilman tekijää</span>
+            <strong id="uncovered-visits">–</strong>
+        </article>
+    </section>
+
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Työntekijöiden aikataulu</h2>
+                <p class="muted">
+                    Avaa kohteen tiedot klikkaamalla sitä.
+                </p>
+            </div>
+
+            <div class="legend">
+                <span><i class="dot normal"></i> Kohde</span>
+                <span><i class="dot changed"></i> Muutos</span>
+                <span><i class="dot absent"></i> Poissaolo</span>
+            </div>
+        </div>
+
+        <div class="timeline-scroll">
+            <div id="schedule"></div>
+        </div>
+    </section>
+
+    <section class="panel" id="absence-panel">
+        <h2>Ilmoita poissaolosta</h2>
+
+        <p class="muted">
+            Valitse poissaolevat työntekijät.
+            Järjestelmä etsii uuden toteuttamiskelpoisen
+            suunnitelman.
+        </p>
+
+        <div id="absence-options"></div>
+
+        <button id="generate-button">
+            Luo muutosehdotus
+        </button>
+    </section>
+
+    <section class="panel proposal-panel"
+             id="proposal-panel" hidden>
+
+        <p class="eyebrow">OPTIMOINNIN TULOS</p>
+        <h2>Ehdotus uudeksi aikatauluksi</h2>
+
+        <p class="muted">
+            Muutoksia ei tallenneta ennen hyväksyntää.
+        </p>
+
+        <div id="proposal-summary"></div>
+        <div id="proposal-changes"></div>
+
+        <div class="actions">
+            <button id="reject-button" class="secondary">
+                Hylkää ehdotus
+            </button>
+
+            <button id="accept-button">
+                Hyväksy ehdotus
+            </button>
+        </div>
+    </section>
+
+    <section class="panel attention-panel"
+             id="uncovered-panel" hidden>
+
+        <h2>Toimenpiteitä vaativat kohteet</h2>
+
+        <p>
+            Ota yhteyttä asiakkaaseen uuden
+            siivousajankohdan sopimiseksi.
+        </p>
+
+        <div id="uncovered-list"></div>
+    </section>
+
+</main>
+
+<dialog id="site-dialog">
+    <div class="dialog-heading">
+        <h2>Kohteen tiedot</h2>
+        <button id="close-dialog" class="secondary">
+            Sulje
+        </button>
+    </div>
+
+    <div id="site-details"></div>
+</dialog>
+
+<footer>
+    CleanOps Demo · Kaikki asiakas- ja työntekijätiedot
+    ovat kuvitteellisia.
+</footer>
+
+</body>
+</html>
