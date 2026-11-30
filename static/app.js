@@ -242,6 +242,33 @@ function renderTimeline() {
 
         employeeLabel.append(name, info);
 
+        if (
+            employee.status === "available"
+            && !activeProposal
+        ) {
+            const absenceButton = document.createElement("button");
+
+            absenceButton.className = "absence-button";
+            absenceButton.textContent = "+ Ilmoita poissaolo";
+
+            absenceButton.addEventListener("click", () => {
+                if (busy || activeProposal) {
+                    return;
+                }
+
+                const checkbox = document.querySelector(
+                    `#absence-options input[value="${employee.id}"]`
+                );
+
+                if (checkbox) {
+                    checkbox.checked = true;
+                    generateProposal();
+                }
+            });
+
+            employeeLabel.appendChild(absenceButton);
+        }
+
         const track = document.createElement("div");
         track.className = "timeline-track";
 
@@ -671,6 +698,7 @@ function showSiteDetails(item) {
 
 
 function render() {
+    $("preview-banner").hidden = activeProposal === null;
     renderStats();
     renderTimeline();
     renderAbsenceOptions();
@@ -877,6 +905,13 @@ $("reset-button").addEventListener(
 
 $("close-dialog").addEventListener("click", () => {
     $("site-dialog").close();
+});
+
+$("review-button").addEventListener("click", () => {
+    $("proposal-panel").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
 });
 
 initialize();

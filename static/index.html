@@ -40,6 +40,17 @@
 
     <div id="notification" role="status" hidden></div>
 
+    <div id="preview-banner" hidden>
+    <strong>ESIKATSELU – EHDOTETTU AIKATAULU</strong>
+    <p>
+        Tarkastelet optimoinnin ehdottamaa suunnitelmaa.
+        Muutoksia ei ole vielä tallennettu.
+    </p>
+
+    <button id="review-button" class="secondary">
+        Tarkastele muutoksia
+    </button>
+</div>
     <section class="stats">
         <article class="stat">
             <span>Siivouskohteita</span>
@@ -60,6 +71,19 @@
             <span>Ilman tekijää</span>
             <strong id="uncovered-visits">–</strong>
         </article>
+    </section>
+
+    <section class="panel attention-panel"
+             id="uncovered-panel" hidden>
+
+        <h2>Toimenpiteitä vaativat kohteet</h2>
+
+        <p>
+            Ota yhteyttä asiakkaaseen uuden
+            siivousajankohdan sopimiseksi.
+        </p>
+
+        <div id="uncovered-list"></div>
     </section>
 
     <section class="panel">
@@ -123,18 +147,6 @@
         </div>
     </section>
 
-    <section class="panel attention-panel"
-             id="uncovered-panel" hidden>
-
-        <h2>Toimenpiteitä vaativat kohteet</h2>
-
-        <p>
-            Ota yhteyttä asiakkaaseen uuden
-            siivousajankohdan sopimiseksi.
-        </p>
-
-        <div id="uncovered-list"></div>
-    </section>
 
 </main>
 

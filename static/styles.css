@@ -1,12 +1,12 @@
 :root {
-    --background: #f3f6f8;
+    --background: #f3f6fb;
     --surface: #ffffff;
-    --text: #20313d;
-    --muted: #687985;
-    --border: #dce4e9;
-    --primary: #176b70;
-    --primary-hover: #105459;
-    --visit: #dceeed;
+    --text: #102b50;
+    --muted: #65758a;
+    --border: #d8e1ed;
+    --primary: #234c80;
+    --primary-hover: #17385f;
+    --visit: #e0ebf8;
     --changed: #ffebc9;
     --absent: #fbe0e0;
 }
@@ -441,4 +441,109 @@ footer {
     .topbar > span {
         display: none;
     }
+}
+
+.absence-button {
+    align-self: flex-start;
+    background: transparent;
+    color: #a13e3e;
+    border: 1px solid #e8caca;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 3px 6px;
+}
+
+.absence-button:hover {
+    background: #fbe0e0;
+    color: #a13e3e;
+}
+
+.timeline-row {
+    min-height: 85px;
+}
+
+.timeline-header {
+    min-height: 35px;
+}
+
+#preview-banner {
+    background: #fff4df;
+    border: 1px solid #e9c381;
+    border-left: 4px solid #cc8928;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 20px 0;
+    color: #805318;
+}
+
+#preview-banner strong {
+    font-size: 12px;
+    letter-spacing: 1px;
+}
+
+#preview-banner p {
+    margin: 8px 0 12px;
+}
+
+.topbar {
+    background: #102b50;
+}
+
+.dot.normal {
+    background: #789bc7;
+}
+
+.shift-block {
+    background: #eef2f8;
+}
+
+.timeline-track {
+    background-image: linear-gradient(
+        to right,
+        #d8e1ed 1px,
+        transparent 1px
+    );
+}
+
+.visit-block {
+    color: #102b50;
+    border-color: #a7bedb;
+    border-left-color: var(--primary);
+}
+
+.visit-block:hover {
+    background: #cbdcf1;
+}
+
+.visit-block.changed {
+    background: var(--changed);
+    border-color: #e9c381;
+    border-left-color: #cc8928;
+    color: #805318;
+}
+
+.visit-block.changed:hover {
+    background: #ffdfa8;
+}
+
+.absent-block {
+    background: var(--absent);
+    color: #a13e3e;
+}
+
+#proposal-summary {
+    background: #edf2fa;
+}
+
+button.secondary:hover {
+    background: #e8eef7;
+}
+
+dialog::backdrop {
+    background: #102b5066;
+}
+
+input[type="checkbox"] {
+    accent-color: var(--primary);
 }
