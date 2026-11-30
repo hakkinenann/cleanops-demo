@@ -133,6 +133,96 @@ def count_recent_reschedules(
         if cutoff_date <= reschedule_date < reference_date
     )
 
+def add_lunch_break_constraints(
+    model: cp_model.CpModel,
+    employees: list[Employee],
+    visits: list[CleaningVisit],
+    assignments: dict,
+    travel_lookup: dict[tuple[int, int], TravelTime],
+    lunch_minutes: int = 30
+) -> None:
+
+    sorted_visits = sorted(
+        visits,
+        key=lambda visit: visit.start_time
+    )
+
+    for employee in employees:
+
+        employee_assignments = [
+            assignments[employee.id, visit.id]
+            for visit in sorted_visits
+        ]
+
+        lunch_options = []
+
+        for i, first in enumerate(sorted_visits):
+            for j in range(i + 1, len(sorted_visits)):
+
+                second = sorted_visits[j]
+
+                first_end = (
+                    time_to_minutes(first.start_time)
+                    + first.duration_minutes
+                )
+
+                second_start = time_to_minutes(
+                    second.start_time
+                )
+
+                gap = second_start - first_end
+
+                if gap < lunch_minutes:
+                    continue
+
+                travel_minutes = get_travel_minutes(
+                    first.site_id,
+                    second.site_id,
+                    employee.transport_mode,
+                    travel_lookup
+                )
+
+                if gap < travel_minutes + lunch_minutes:
+                    continue
+
+                lunch = model.new_bool_var(
+                    f"lunch_{employee.id}_"
+                    f"{first.id}_{second.id}"
+                )
+
+                model.add(
+                    lunch <= assignments[employee.id, first.id]
+                )
+
+                model.add(
+                    lunch <= assignments[employee.id, second.id]
+                )
+
+                for intermediate in sorted_visits[i + 1:j]:
+                    model.add(
+                        lunch
+                        + assignments[employee.id, intermediate.id]
+                        <= 1
+                    )
+
+                lunch_options.append(lunch)
+
+        needs_lunch = model.new_bool_var(
+            f"needs_lunch_{employee.id}"
+        )
+
+        model.add(
+            sum(employee_assignments) >= 2
+        ).only_enforce_if(needs_lunch)
+
+        model.add(
+            sum(employee_assignments) <= 1
+        ).only_enforce_if(needs_lunch.Not())
+
+        model.add(
+            sum(lunch_options) >= 1
+        ).only_enforce_if(needs_lunch)
+
 def maximize_and_lock(
     model: cp_model.CpModel,
     solver: cp_model.CpSolver,
@@ -312,6 +402,15 @@ def optimize_schedule(
                     + assignments[employee.id, visit_b.id]
                     <= 1
                 )
+
+    # Ensure a lunch break between consecutive visits
+    add_lunch_break_constraints(
+        model,
+        employees,
+        visits,
+        assignments,
+        travel_lookup
+    )
 
     solver = cp_model.CpSolver()
 

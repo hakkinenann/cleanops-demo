@@ -520,3 +520,132 @@ def test_travel_objective_counts_only_consecutive_visits():
     assert status == cp_model.OPTIMAL
     assert solver.value(travel_objective) == 35   
 
+
+def test_rejects_schedule_without_lunch_break():
+    test_employees = [employees[0]]
+
+    test_sites = [
+        replace(sites[0], is_complex=False),
+        replace(sites[1], is_complex=False)
+    ]
+
+    test_visits = [
+        replace(
+            visits[0],
+            start_time=time(8, 0),
+            duration_minutes=180
+        ),
+        replace(
+            visits[1],
+            start_time=time(11, 30),
+            duration_minutes=180
+        )
+    ]
+
+    test_travel_times = [
+        TravelTime(101, 102, 15, 30)
+    ]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        test_travel_times
+    )
+
+    assert sum(
+        employee_id is not None
+        for employee_id in result.values()
+    ) == 1
+
+def test_accepts_exact_lunch_break():
+    test_employees = [employees[0]]
+
+    test_sites = [
+        replace(sites[0], is_complex=False),
+        replace(sites[1], is_complex=False)
+    ]
+
+    test_visits = [
+        replace(
+            visits[0],
+            start_time=time(8, 0),
+            duration_minutes=180
+        ),
+        replace(
+            visits[1],
+            start_time=time(11, 45),
+            duration_minutes=180
+        )
+    ]
+
+    test_travel_times = [
+        TravelTime(101, 102, 15, 30)
+    ]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        test_travel_times
+    )
+
+    assert result == {1: 1, 2: 1}
+
+
+def test_single_visit_does_not_require_lunch_break():
+    test_employees = [employees[0]]
+    test_sites = [sites[0]]
+    test_visits = [visits[0]]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        []
+    )
+
+    assert result == {1: 1}
+
+def test_three_visits_require_only_one_lunch_break():
+    test_employees = [employees[0]]
+
+    test_sites = [
+        replace(site, is_complex=False)
+        for site in sites[:3]
+    ]
+
+    test_visits = [
+        replace(
+            visits[0],
+            start_time=time(8, 0),
+            duration_minutes=120
+        ),
+        replace(
+            visits[1],
+            start_time=time(10, 15),
+            duration_minutes=120
+        ),
+        replace(
+            visits[2],
+            start_time=time(13, 0),
+            duration_minutes=120
+        )
+    ]
+
+    test_travel_times = [
+        TravelTime(101, 102, 15, 30),
+        TravelTime(102, 103, 15, 30),
+        TravelTime(101, 103, 25, 45)
+    ]
+
+    result = optimize_schedule(
+        test_employees,
+        test_sites,
+        test_visits,
+        test_travel_times
+    )
+
+    assert result == {1: 1, 2: 1, 3: 1}
+
+    
