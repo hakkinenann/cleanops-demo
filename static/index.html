@@ -20,13 +20,15 @@
 <main>
 
     <section class="page-heading">
-        <div>
-            <p class="eyebrow">TYÖNJOHDON TYÖPÖYTÄ</p>
-            <h1>Päivän aikataulu</h1>
-            <p class="muted">
-                Hallitse siivouskohteita ja poissaoloja.
-            </p>
-        </div>
+    <div>
+        <p class="eyebrow">TYÖNJOHDON TYÖPÖYTÄ</p>
+        <h1>Päivän aikataulu</h1>
+        <p class="muted">
+            Hallitse siivouskohteita ja poissaoloja.
+        </p>
+    </div>
+
+    <div class="heading-controls">
 
         <div class="toolbar">
             <label for="date-select">Päivämäärä</label>
@@ -36,42 +38,65 @@
                 Palauta demotilanne
             </button>
         </div>
-    </section>
+
+        <section class="stats">
+            <article class="stat">
+                <span>Siivouskohteita</span>
+                <strong id="total-visits">–</strong>
+            </article>
+
+            <article class="stat">
+                <span>Työvuorossa</span>
+                <strong id="working-employees">–</strong>
+            </article>
+
+            <article class="stat">
+                <span>Poissaolot</span>
+                <strong id="absent-employees">–</strong>
+            </article>
+
+            <article class="stat">
+                <span>Ilman tekijää</span>
+                <strong id="uncovered-visits">–</strong>
+            </article>
+        </section>
+
+    </div>
+</section>
 
     <div id="notification" role="status" hidden></div>
 
     <div id="preview-banner" hidden>
-    <strong>ESIKATSELU – EHDOTETTU AIKATAULU</strong>
-    <p>
-        Tarkastelet optimoinnin ehdottamaa suunnitelmaa.
-        Muutoksia ei ole vielä tallennettu.
-    </p>
+    <strong>MUUTOSEHDOTUS – EI VIELÄ HYVÄKSYTTY</strong>
 
-    <button id="review-button" class="secondary">
-        Tarkastele muutoksia
-    </button>
+    <p id="preview-description"></p>
+
+    <div class="preview-actions">
+
+        <div class="view-switch"
+             role="group"
+             aria-label="Aikataulun näkymä">
+
+            <button id="original-view-button"
+                    class="view-button"
+                    aria-pressed="false">
+                Alkuperäinen aikataulu
+            </button>
+
+            <button id="proposed-view-button"
+                    class="view-button active"
+                    aria-pressed="true">
+                Ehdotettu aikataulu
+            </button>
+
+        </div>
+
+        <button id="review-button" class="secondary">
+            Tarkastele muutoksia
+        </button>
+
+    </div>
 </div>
-    <section class="stats">
-        <article class="stat">
-            <span>Siivouskohteita</span>
-            <strong id="total-visits">–</strong>
-        </article>
-
-        <article class="stat">
-            <span>Työvuorossa</span>
-            <strong id="working-employees">–</strong>
-        </article>
-
-        <article class="stat">
-            <span>Poissaolot</span>
-            <strong id="absent-employees">–</strong>
-        </article>
-
-        <article class="stat">
-            <span>Ilman tekijää</span>
-            <strong id="uncovered-visits">–</strong>
-        </article>
-    </section>
 
     <section class="panel attention-panel"
              id="uncovered-panel" hidden>

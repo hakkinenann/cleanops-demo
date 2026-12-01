@@ -547,3 +547,240 @@ dialog::backdrop {
 input[type="checkbox"] {
     accent-color: var(--primary);
 }
+
+.preview-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.view-switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    background: #e8eef7;
+    border: 1px solid #d8e1ed;
+    border-radius: 8px;
+}
+
+.view-button {
+    background: transparent;
+    color: #234c80;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.view-button:hover {
+    background: #d5e1f1;
+    color: #102b50;
+}
+
+.view-button.active,
+.view-button.active:hover {
+    background: #234c80;
+    color: #ffffff;
+    border-color: #234c80;
+}
+
+.view-button:focus-visible {
+    outline: 2px solid #234c80;
+    outline-offset: 2px;
+}
+
+.view-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+/* Compact dashboard header */
+
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.heading-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.heading-controls .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(85px, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+
+.heading-controls .stat {
+    min-height: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 2px;
+}
+
+.heading-controls .stat strong {
+    font-size: 23px;
+    line-height: 1.1;
+}
+
+.heading-controls .stat span {
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+    .heading-controls {
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .heading-controls .toolbar {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 450px) {
+    .heading-controls .stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.heading-controls .stat.stat-alert {
+    background: #fff0f0;
+    border-color: #e8caca;
+}
+
+.stat-alert strong,
+.stat-alert span {
+    color: #a13e3e;
+}
+
+/* Dashboard spacing */
+
+.topbar {
+    padding: 12px 28px;
+}
+
+main {
+    padding: 18px 24px;
+}
+
+.page-heading {
+    margin-bottom: 12px;
+    gap: 12px;
+}
+
+.page-heading h1 {
+    font-size: 26px;
+    margin-bottom: 4px;
+}
+
+.page-heading .muted {
+    margin-bottom: 0;
+}
+
+.page-heading .eyebrow {
+    margin-bottom: 4px;
+}
+
+.heading-controls {
+    gap: 6px;
+}
+
+.heading-controls .stat {
+    padding: 6px 12px;
+}
+
+.heading-controls .stat span {
+    margin-bottom: 0;
+}
+
+.heading-controls .stat strong {
+    font-size: 21px;
+}
+
+.toolbar button,
+.toolbar select {
+    padding: 7px 12px;
+    font-size: 13px;
+}
+
+.timeline-row {
+    min-height: 70px;
+}
+
+.timeline-header {
+    min-height: 30px;
+}
+
+.employee-label {
+    padding: 6px 8px;
+    gap: 3px;
+}
+
+.visit-block {
+    top: 7px;
+    bottom: 7px;
+}
+
+.panel {
+    padding: 16px;
+    margin-bottom: 14px;
+}
+
+.panel-heading .muted {
+    margin-bottom: 8px;
+}
+
+#preview-banner {
+    padding: 10px 14px;
+    margin: 10px 0;
+}
+
+#preview-banner p {
+    margin: 4px 0 8px;
+    font-size: 13px;
+}
+
+.preview-actions {
+    gap: 8px;
+}
+
+.view-button {
+    padding: 6px 12px;
+}
+
+#review-button {
+    padding: 7px 12px;
+    font-size: 13px;
+}
+
+#notification {
+    padding: 10px 14px;
+    margin: 8px 0;
+    font-size: 13px;
+}
+
+@media (max-width: 700px) {
+    main {
+        padding: 12px;
+    }
+
+    .topbar {
+        padding: 12px 16px;
+    }
+}

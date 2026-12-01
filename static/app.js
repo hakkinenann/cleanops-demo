@@ -1,6 +1,7 @@
 let schedule = null;
 let activeProposal = null;
 let busy = false;
+let scheduleView = "proposed";
 
 const $ = id => document.getElementById(id);
 
@@ -64,6 +65,8 @@ function setBusy(value) {
 
     $("accept-button").disabled = value;
     $("reject-button").disabled = value;
+    $("original-view-button").disabled = value;
+    $("proposed-view-button").disabled = value;
 
     document.querySelectorAll(
         "#absence-options input"
@@ -139,9 +142,14 @@ function transportLabel(mode) {
         : "Julkinen liikenne";
 }
 
+function isProposedView() {
+    return activeProposal !== null
+        && scheduleView === "proposed";
+}
+
 
 function displayedAssignment(visit) {
-    if (activeProposal) {
+    if (isProposedView()) {
         return activeProposal.proposal.assignments[visit.id];
     }
 
@@ -150,7 +158,7 @@ function displayedAssignment(visit) {
 
 
 function displayedAbsences() {
-    return activeProposal
+    return isProposedView()
         ? activeProposal.proposal.absent_employee_ids
         : schedule.absent_employee_ids;
 }
@@ -176,6 +184,15 @@ function renderStats() {
         schedule.visits.filter(
             item => displayedAssignment(item.visit) === null
         ).length;
+
+    for (const id of ["absent-employees", "uncovered-visits"]) {
+    const element = $(id);
+
+    element.closest(".stat").classList.toggle(
+        "stat-alert",
+        Number(element.textContent) > 0
+    );
+}
 }
 
 
@@ -329,12 +346,12 @@ function renderTimeline() {
                 block.className = "visit-block";
 
                 if (
-                    activeProposal
+                    isProposedView()
                     && displayedAssignment(visit)
                         !== visit.assigned_employee_id
                 ) {
                     block.classList.add("changed");
-                }
+                    }
 
                 block.style.left =
                     `${visitPosition.left}%`;
@@ -696,9 +713,39 @@ function showSiteDetails(item) {
     $("site-dialog").showModal();
 }
 
+function renderScheduleView() {
+    const hasProposal = activeProposal !== null;
+    const proposed = isProposedView();
+
+    $("preview-banner").hidden = !hasProposal;
+
+    if (!hasProposal) {
+        return;
+    }
+
+    $("original-view-button").classList.toggle(
+        "active", !proposed
+    );
+
+    $("proposed-view-button").classList.toggle(
+        "active", proposed
+    );
+
+    $("original-view-button").setAttribute(
+        "aria-pressed", String(!proposed)
+    );
+
+    $("proposed-view-button").setAttribute(
+        "aria-pressed", String(proposed)
+    );
+
+    $("preview-description").textContent = proposed
+        ? "Tarkastelet optimoinnin ehdottamaa aikataulua. Muutoksia ei ole vielä tallennettu."
+        : "Tarkastelet alkuperäistä aikataulua. Muutosehdotus odottaa edelleen hyväksyntää.";
+}
 
 function render() {
-    $("preview-banner").hidden = activeProposal === null;
+    renderScheduleView();
     renderStats();
     renderTimeline();
     renderAbsenceOptions();
@@ -708,8 +755,11 @@ function render() {
     setBusy(busy);
 }
 
-
 async function loadSchedule() {
+    localStorage.setItem(
+        "cleanops_selected_date",
+        $("date-select").value
+    );
     const selectedDate = $("date-select").value;
 
     const result = await api(
@@ -718,6 +768,7 @@ async function loadSchedule() {
 
     schedule = result;
     activeProposal = null;
+    scheduleView = "proposed";
 
     render();
 }
@@ -874,6 +925,21 @@ async function initialize() {
             $("date-select").appendChild(option);
         }
 
+        const savedDate = localStorage.getItem(
+    "cleanops_selected_date"
+);
+
+    const dateSelect = $("date-select");
+
+    if (
+        savedDate &&
+        Array.from(dateSelect.options).some(
+            option => option.value === savedDate
+        )
+    ) {
+    dateSelect.value = savedDate;
+    }   
+
         await loadSchedule();
 
     } catch (error) {
@@ -927,5 +993,28 @@ $("review-button").addEventListener("click", () => {
         block: "start"
     });
 });
+
+$("original-view-button").addEventListener(
+    "click", () => {
+        if (busy || !activeProposal) {
+            return;
+        }
+
+        scheduleView = "original";
+        render();
+    }
+);
+
+
+$("proposed-view-button").addEventListener(
+    "click", () => {
+        if (busy || !activeProposal) {
+            return;
+        }
+
+        scheduleView = "proposed";
+        render();
+    }
+);
 
 initialize();
