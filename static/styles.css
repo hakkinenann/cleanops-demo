@@ -784,3 +784,49 @@ main {
         padding: 12px 16px;
     }
 }
+
+/* Travel and lunch timeline blocks */
+
+.travel-block,
+.lunch-block {
+    position: absolute;
+    top: 7px;
+    bottom: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: help;
+}
+
+.travel-block {
+    background: #d0d7e1;
+    border: 1px solid #a1adbd;
+    color: #455468;
+}
+
+.travel-block:hover {
+    background: #bdc8d6;
+}
+
+.lunch-block {
+    background: #dceedd;
+    border: 1px solid #9ac4a4;
+    color: #356443;
+}
+
+.lunch-block:hover {
+    background: #c5e2c9;
+}
+
+.dot.travel {
+    background: #a1adbd;
+}
+
+.dot.lunch {
+    background: #9ac4a4;
+}

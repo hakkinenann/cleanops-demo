@@ -98,6 +98,17 @@ function clock(value) {
     return value.slice(0, 5);
 }
 
+function minutesToClock(value) {
+    const hours = Math.floor(value / 60);
+    const mins = value % 60;
+
+    return (
+        String(hours).padStart(2, "0") +
+        ":" +
+        String(mins).padStart(2, "0")
+    );
+}
+
 
 function endTime(visit) {
     const end = minutes(visit.start_time)
@@ -154,6 +165,60 @@ function displayedAssignment(visit) {
     }
 
     return visit.assigned_employee_id;
+}
+
+function displayedTimelineBlocks() {
+    if (isProposedView()) {
+        return activeProposal.timeline_blocks ?? [];
+    }
+
+    return schedule.timeline_blocks ?? [];
+}
+
+function renderTimelineBlocks(track, employee) {
+    const blocks = displayedTimelineBlocks().filter(
+        block => block.employee_id === employee.id
+    );
+
+    for (const block of blocks) {
+        const element = document.createElement("div");
+
+        const isTravel = block.type === "travel";
+
+        element.className = isTravel
+            ? "travel-block"
+            : "lunch-block";
+
+        const start = minutes(block.start_time);
+        const end = start + block.duration_minutes;
+
+        const pos = position(
+                start,
+                block.duration_minutes
+        );
+
+        element.style.left = `${pos.left}%`;
+        element.style.width = `${pos.width}%`;
+
+        element.textContent =
+            `${block.duration_minutes} min`;
+
+        const label = isTravel
+            ? `Siirtymä (${transportLabel(employee.transport_mode)})`
+            : "Ruokatauko";
+
+        element.title =
+            `${label}\n` +
+            `${minutesToClock(start)}–${minutesToClock(end)}\n` +
+            `${block.duration_minutes} min`;
+
+        element.setAttribute(
+            "aria-label",
+            element.title
+        );
+
+        track.appendChild(element);
+    }
 }
 
 
@@ -326,6 +391,8 @@ function renderTimeline() {
         }
 
         track.appendChild(shift);
+
+        renderTimelineBlocks(track, employee);
 
         if (!absences.includes(employee.id)) {
             const assignedVisits = schedule.visits.filter(
@@ -803,7 +870,7 @@ async function generateProposal() {
                 absent_employee_ids: absentIds
             }
         );
-
+        scheduleView = "proposed";
         render();
 
         notify(

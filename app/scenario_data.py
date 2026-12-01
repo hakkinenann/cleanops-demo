@@ -247,7 +247,12 @@ def create_demo_schedule(
                         (afternoon_start, afternoon_duration)
                     )
 
-            for start, duration in daily_slots:
+            for slot_index, (start, duration) in enumerate(daily_slots):
+
+                district_index = (employee.id - 1) % len(districts)
+
+                if slot_index == 1 and (employee.id + day_index) % 3 == 0:
+                    district_index = (district_index + 1) % len(districts)
 
                 site_id = 100 + visit_id
 
@@ -317,9 +322,7 @@ def create_demo_schedule(
                     ]),
                     reschedule_history=reschedule_history,
                     customer_name=customer_name,
-                    district=districts[
-                        (employee.id - 1) % len(districts)
-                    ],
+                    district=districts[district_index],
                     area_sqm=rng.randint(40, 140),
                     cleanings_per_month=(
                         None if is_one_time

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from threading import RLock
 from uuid import uuid4
 from time import monotonic
+from app.timeline import build_timeline_blocks
 
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.staticfiles import StaticFiles
@@ -258,6 +259,12 @@ def get_schedule(
             "revision": state["revision"],
             "employees": employee_data,
             "visits": visit_data,
+            "timeline_blocks": build_timeline_blocks(
+                list(daily_employees.values()),
+                state["visits"],
+                travel_times,
+                state["absent_employee_ids"]
+            ),
             "absent_employee_ids": (
                 state["absent_employee_ids"]
             ),
@@ -324,8 +331,17 @@ def generate_proposal(
         return {
             "proposal_id": proposal_id,
             "date": request.date,
-            "proposal": proposal
-        }
+            "proposal": proposal,
+            "timeline_blocks": build_timeline_blocks(
+                daily_employees,
+                apply_schedule_proposal(
+                    state["visits"],
+                    proposal
+                ),
+                travel_times,
+                proposal.absent_employee_ids
+    )
+}
 
 
 @app.post("/api/proposals/{proposal_id}/accept")
