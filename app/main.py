@@ -1,12 +1,13 @@
 from pathlib import Path
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 from dataclasses import replace
 from datetime import date, timedelta
 from threading import RLock
 from uuid import uuid4
+from time import monotonic
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.scenario_data import (
@@ -27,7 +28,7 @@ from app.scheduling_service import (
 app = FastAPI(
     title="CleanOps Demo",
     description="Daily cleaning operations and absence management",
-    version="0.1.0"
+    version="0.2.0"
 )
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -49,8 +50,10 @@ sites_by_id = {
     for site in sites
 }
 
-daily_states = {}
-pending_proposals = {}
+SESSION_COOKIE = "cleanops_session"
+SESSION_LIFETIME = 24 * 60 * 60
+
+sessions = {}
 
 state_lock = RLock()
 
@@ -64,6 +67,68 @@ class ResetRequest(BaseModel):
     date: date
 
 
+def remove_expired_sessions() -> None:
+
+    now = monotonic()
+
+    expired_ids = [
+        session_id
+        for session_id, session in sessions.items()
+        if now - session["last_access"] > SESSION_LIFETIME
+    ]
+
+    for session_id in expired_ids:
+        del sessions[session_id]
+
+
+@app.middleware("http")
+async def session_middleware(request: Request, call_next):
+
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+
+    with state_lock:
+
+        remove_expired_sessions()
+
+        session_id = request.cookies.get(SESSION_COOKIE)
+
+        if session_id not in sessions:
+
+            session_id = str(uuid4())
+
+            sessions[session_id] = {
+                "daily_states": {},
+                "pending_proposals": {},
+                "last_access": monotonic()
+            }
+
+        session = sessions[session_id]
+        session["last_access"] = monotonic()
+
+        request.state.demo_session = session
+
+    response = await call_next(request)
+
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=session_id,
+        max_age=SESSION_LIFETIME,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https"
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+
+def get_session(request: Request) -> dict:
+
+    return request.state.demo_session
+
+
 def validate_date(selected_date: date) -> None:
 
     if selected_date not in DEMO_DATES:
@@ -73,9 +138,14 @@ def validate_date(selected_date: date) -> None:
         )
 
 
-def get_daily_state(selected_date: date) -> dict:
+def get_daily_state(
+    session: dict,
+    selected_date: date
+) -> dict:
 
     validate_date(selected_date)
+
+    daily_states = session["daily_states"]
 
     if selected_date not in daily_states:
 
@@ -91,7 +161,12 @@ def get_daily_state(selected_date: date) -> dict:
     return daily_states[selected_date]
 
 
-def clear_daily_proposals(selected_date: date) -> None:
+def clear_daily_proposals(
+    session: dict,
+    selected_date: date
+) -> None:
+
+    pending_proposals = session["pending_proposals"]
 
     proposal_ids = [
         proposal_id
@@ -105,6 +180,7 @@ def clear_daily_proposals(selected_date: date) -> None:
 
 @app.get("/")
 def root():
+
     return FileResponse(STATIC_DIR / "index.html")
 
 
@@ -117,11 +193,14 @@ def get_dates():
 
 
 @app.get("/api/schedule")
-def get_schedule(selected_date: date):
+def get_schedule(
+    selected_date: date,
+    session: dict = Depends(get_session)
+):
 
     with state_lock:
 
-        state = get_daily_state(selected_date)
+        state = get_daily_state(session, selected_date)
 
         daily_employees = {
             employee.id: employee
@@ -191,11 +270,14 @@ def get_schedule(selected_date: date):
 
 
 @app.post("/api/proposals")
-def generate_proposal(request: ProposalRequest):
+def generate_proposal(
+    request: ProposalRequest,
+    session: dict = Depends(get_session)
+):
 
     with state_lock:
 
-        state = get_daily_state(request.date)
+        state = get_daily_state(session, request.date)
 
         daily_employees = get_daily_employees(
             request.date
@@ -229,11 +311,11 @@ def generate_proposal(request: ProposalRequest):
                 detail=str(error)
             ) from error
 
-        clear_daily_proposals(request.date)
+        clear_daily_proposals(session, request.date)
 
         proposal_id = str(uuid4())
 
-        pending_proposals[proposal_id] = {
+        session["pending_proposals"][proposal_id] = {
             "date": request.date,
             "revision": state["revision"],
             "proposal": proposal
@@ -247,11 +329,16 @@ def generate_proposal(request: ProposalRequest):
 
 
 @app.post("/api/proposals/{proposal_id}/accept")
-def accept_proposal(proposal_id: str):
+def accept_proposal(
+    proposal_id: str,
+    session: dict = Depends(get_session)
+):
 
     with state_lock:
 
-        entry = pending_proposals.get(proposal_id)
+        entry = session["pending_proposals"].get(
+            proposal_id
+        )
 
         if entry is None:
             raise HTTPException(
@@ -261,7 +348,7 @@ def accept_proposal(proposal_id: str):
 
         selected_date = entry["date"]
 
-        state = get_daily_state(selected_date)
+        state = get_daily_state(session, selected_date)
 
         if state["revision"] != entry["revision"]:
 
@@ -283,7 +370,7 @@ def accept_proposal(proposal_id: str):
 
         state["revision"] += 1
 
-        clear_daily_proposals(selected_date)
+        clear_daily_proposals(session, selected_date)
 
         return {
             "status": "accepted",
@@ -292,14 +379,38 @@ def accept_proposal(proposal_id: str):
         }
 
 
-@app.post("/api/reset")
-def reset_schedule(request: ResetRequest):
+@app.delete("/api/proposals/{proposal_id}")
+def reject_proposal(
+    proposal_id: str,
+    session: dict = Depends(get_session)
+):
 
     with state_lock:
 
-        state = get_daily_state(request.date)
+        if proposal_id not in session["pending_proposals"]:
+            raise HTTPException(
+                status_code=404,
+                detail="Proposal not found or expired."
+            )
 
-        daily_states[request.date] = {
+        del session["pending_proposals"][proposal_id]
+
+        return {
+            "status": "rejected"
+        }
+
+
+@app.post("/api/reset")
+def reset_schedule(
+    request: ResetRequest,
+    session: dict = Depends(get_session)
+):
+
+    with state_lock:
+
+        state = get_daily_state(session, request.date)
+
+        session["daily_states"][request.date] = {
             "visits": [
                 replace(visit)
                 for visit in get_daily_visits(request.date)
@@ -308,7 +419,7 @@ def reset_schedule(request: ResetRequest):
             "revision": state["revision"] + 1
         }
 
-        clear_daily_proposals(request.date)
+        clear_daily_proposals(session, request.date)
 
         return {
             "status": "reset",

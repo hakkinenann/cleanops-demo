@@ -4,8 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.main import (
     app,
-    daily_states,
-    pending_proposals
+    sessions
 )
 
 
@@ -17,13 +16,13 @@ TEST_DATE = "2026-12-01"
 @pytest.fixture(autouse=True)
 def reset_test_state():
 
-    daily_states.clear()
-    pending_proposals.clear()
+    sessions.clear()
+    client.cookies.clear()
 
     yield
 
-    daily_states.clear()
-    pending_proposals.clear()
+    sessions.clear()
+    client.cookies.clear()
 
 
 def get_schedule(selected_date=TEST_DATE):
@@ -363,3 +362,149 @@ def test_uncovered_visit():
         employee_id is None
         for employee_id in proposal["assignments"].values()
     ) == 1
+
+def test_session_cookie_is_created():
+
+    response = client.get("/api/dates")
+
+    assert response.status_code == 200
+    assert client.cookies.get("cleanops_session")
+    assert len(sessions) == 1
+
+def test_session_is_preserved():
+
+    get_schedule()
+
+    first_session_id = client.cookies.get(
+        "cleanops_session"
+    )
+
+    get_schedule()
+
+    second_session_id = client.cookies.get(
+        "cleanops_session"
+    )
+
+    assert first_session_id == second_session_id
+    assert len(sessions) == 1
+
+def test_sessions_have_separate_schedules():
+
+    with TestClient(app) as second_client:
+
+        result = generate_proposal([7])
+
+        response = client.post(
+            f"/api/proposals/{result['proposal_id']}/accept"
+        )
+
+        assert response.status_code == 200
+
+        first_schedule = get_schedule()
+
+        response = second_client.get(
+            "/api/schedule",
+            params={"selected_date": TEST_DATE}
+        )
+
+        assert response.status_code == 200
+
+        second_schedule = response.json()
+
+        assert first_schedule["absent_employee_ids"] == [7]
+        assert first_schedule["revision"] == 1
+
+        assert second_schedule["absent_employee_ids"] == []
+        assert second_schedule["revision"] == 0
+
+def test_cannot_accept_another_sessions_proposal():
+
+    result = generate_proposal([7])
+
+    proposal_id = result["proposal_id"]
+
+    with TestClient(app) as second_client:
+
+        response = second_client.post(
+            f"/api/proposals/{proposal_id}/accept"
+        )
+
+        assert response.status_code == 404
+
+    response = client.post(
+        f"/api/proposals/{proposal_id}/accept"
+    )
+
+    assert response.status_code == 200
+
+def test_reset_does_not_affect_another_session():
+
+    result = generate_proposal([7])
+
+    response = client.post(
+        f"/api/proposals/{result['proposal_id']}/accept"
+    )
+
+    assert response.status_code == 200
+
+    with TestClient(app) as second_client:
+
+        response = second_client.post(
+            "/api/reset",
+            json={"date": TEST_DATE}
+        )
+
+        assert response.status_code == 200
+
+    schedule = get_schedule()
+
+    assert schedule["absent_employee_ids"] == [7]
+    assert schedule["revision"] == 1
+
+def test_rejected_proposal_cannot_be_accepted():
+
+    original_schedule = get_schedule()
+
+    result = generate_proposal([7])
+
+    proposal_id = result["proposal_id"]
+
+    response = client.delete(
+        f"/api/proposals/{proposal_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "rejected"
+
+    response = client.post(
+        f"/api/proposals/{proposal_id}/accept"
+    )
+
+    assert response.status_code == 404
+
+    assert get_schedule() == original_schedule
+
+
+def test_expired_session_is_replaced():
+
+    from app.main import SESSION_LIFETIME
+
+    get_schedule()
+
+    old_session_id = client.cookies.get(
+        "cleanops_session"
+    )
+
+    sessions[old_session_id]["last_access"] -= (
+        SESSION_LIFETIME + 1
+    )
+
+    get_schedule()
+
+    new_session_id = client.cookies.get(
+        "cleanops_session"
+    )
+
+    assert old_session_id != new_session_id
+    assert old_session_id not in sessions
+    assert new_session_id in sessions

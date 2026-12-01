@@ -799,20 +799,34 @@ async function acceptProposal() {
 }
 
 
-function rejectProposal() {
-    if (busy) {
+async function rejectProposal() {
+    if (busy || !activeProposal) {
         return;
     }
 
-    activeProposal = null;
+    setBusy(true);
 
-    render();
+    try {
+        await api(
+            `/api/proposals/${activeProposal.proposal_id}`,
+            "DELETE"
+        );
 
-    notify(
-        "Ehdotus hylättiin. Alkuperäinen aikataulu säilyi."
-    );
+        activeProposal = null;
+
+        render();
+
+        notify(
+            "Ehdotus hylättiin. Alkuperäinen aikataulu säilyi."
+        );
+
+    } catch (error) {
+        notify(error.message, true);
+
+    } finally {
+        setBusy(false);
+    }
 }
-
 
 async function resetSchedule() {
     if (busy || !schedule) {
