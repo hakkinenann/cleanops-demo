@@ -1,4 +1,12 @@
-:root {
+/*
+ * Styles for the CleanOps demo.
+ *
+ * Defines the visual theme, responsive layout, schedule timeline,
+ * employee availability indicators and proposal review components.
+ */
+
+/* Theme variables */
+ :root {
     --background: #f3f6fb;
     --surface: #ffffff;
     --text: #102b50;
@@ -11,6 +19,7 @@
     --absent: #fbe0e0;
 }
 
+/* Base styles */
 * {
     box-sizing: border-box;
 }
@@ -27,12 +36,11 @@ body {
     font-size: 15px;
 }
 
+/* Header and page layout */
 .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 32px;
-    background: #173c43;
     color: white;
 }
 
@@ -53,9 +61,9 @@ body {
 main {
     max-width: 1440px;
     margin: auto;
-    padding: 28px;
 }
 
+/* Typography */
 h1, h2, h3, p {
     margin-top: 0;
 }
@@ -82,6 +90,7 @@ h2 {
     margin-bottom: 8px;
 }
 
+/* Layout components */
 .page-heading,
 .panel-heading,
 .dialog-heading {
@@ -100,6 +109,7 @@ h2 {
     flex-wrap: wrap;
 }
 
+/* Buttons and form controls */
 button,
 select {
     font: inherit;
@@ -130,16 +140,13 @@ button.secondary {
     border-color: var(--border);
 }
 
-button.secondary:hover {
-    background: #edf2f5;
-}
-
 select {
     border: 1px solid var(--border);
     background: white;
     color: var(--text);
 }
 
+/* Statistics and panels */
 .stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -168,11 +175,7 @@ select {
     font-size: 32px;
 }
 
-.panel {
-    padding: 22px;
-    margin-bottom: 20px;
-}
-
+/* Timeline legend */
 .legend {
     display: flex;
     gap: 16px;
@@ -188,10 +191,6 @@ select {
     margin-right: 4px;
 }
 
-.dot.normal {
-    background: #65a7a5;
-}
-
 .dot.changed {
     background: #e6a548;
 }
@@ -200,6 +199,10 @@ select {
     background: #d67575;
 }
 
+/* Schedule timeline */
+
+/* Preserve timeline readability on smaller screens
+   by allowing horizontal scrolling. */
 .timeline-scroll {
     overflow-x: auto;
 }
@@ -211,20 +214,13 @@ select {
 .timeline-row {
     display: grid;
     grid-template-columns: 170px minmax(780px, 1fr);
-    min-height: 65px;
     border-bottom: 1px solid var(--border);
 }
 
-.timeline-header {
-    min-height: 35px;
-}
-
 .employee-label {
-    padding: 10px 8px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 4px;
 }
 
 .employee-label small {
@@ -232,13 +228,10 @@ select {
     font-size: 11px;
 }
 
+/* Divide the timeline into nine hourly segments (08:00–17:00).
+   Block positions and widths are calculated in JavaScript. */
 .timeline-track {
     position: relative;
-    background-image: linear-gradient(
-        to right,
-        #dce4e9 1px,
-        transparent 1px
-    );
     background-size: calc(100% / 9) 100%;
 }
 
@@ -253,16 +246,12 @@ select {
     position: absolute;
     top: 5px;
     bottom: 5px;
-    background: #edf3f5;
     border-radius: 5px;
 }
 
 .visit-block {
     position: absolute;
-    top: 10px;
-    bottom: 10px;
     background: var(--visit);
-    color: #174e50;
     border: 1px solid #a6ceca;
     border-left: 4px solid var(--primary);
     border-radius: 5px;
@@ -273,10 +262,6 @@ select {
     font-size: 12px;
 }
 
-.visit-block:hover {
-    background: #c3e2df;
-}
-
 .visit-block small {
     display: block;
     font-size: 10px;
@@ -284,20 +269,7 @@ select {
     margin-top: 3px;
 }
 
-.visit-block.changed {
-    background: var(--changed);
-    border-color: #e9c381;
-    border-left-color: #cc8928;
-    color: #805318;
-}
-
-.visit-block.changed:hover {
-    background: #ffdfa8;
-}
-
 .absent-block {
-    background: var(--absent);
-    color: #a13e3e;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -310,6 +282,7 @@ select {
     font-size: 13px;
 }
 
+/* Absence reporting */
 #absence-options {
     display: flex;
     flex-wrap: wrap;
@@ -333,17 +306,16 @@ select {
 }
 
 input[type="checkbox"] {
-    accent-color: var(--primary);
     width: 16px;
     height: 16px;
 }
 
+/* Proposal review */
 .proposal-panel {
     border-top: 4px solid var(--primary);
 }
 
 #proposal-summary {
-    background: #edf5f4;
     padding: 16px;
     border-radius: 8px;
     margin: 20px 0;
@@ -377,16 +349,15 @@ input[type="checkbox"] {
     margin-top: 20px;
 }
 
+/* Attention panels and notifications */
 .attention-panel {
     border-left: 4px solid #d97736;
 }
 
 #notification {
-    padding: 14px 18px;
     border-radius: 8px;
     background: #e1f1e8;
     color: #24633d;
-    margin: 16px 0;
 }
 
 #notification.error {
@@ -394,6 +365,7 @@ input[type="checkbox"] {
     color: #a13e3e;
 }
 
+/* Site details dialog */
 dialog {
     border: 1px solid var(--border);
     border-radius: 14px;
@@ -401,10 +373,6 @@ dialog {
     max-height: 85vh;
     padding: 26px;
     color: var(--text);
-}
-
-dialog::backdrop {
-    background: #142b3666;
 }
 
 .detail-section {
@@ -418,6 +386,7 @@ dialog::backdrop {
     margin-bottom: 6px;
 }
 
+/* Footer */
 footer {
     padding: 20px;
     text-align: center;
@@ -425,6 +394,7 @@ footer {
     font-size: 12px;
 }
 
+/* Responsive layout */
 @media (max-width: 700px) {
     main {
         padding: 14px;
@@ -443,6 +413,7 @@ footer {
     }
 }
 
+/* Quick absence reporting */
 .absence-button {
     align-self: flex-start;
     background: transparent;
@@ -459,21 +430,12 @@ footer {
     color: #a13e3e;
 }
 
-.timeline-row {
-    min-height: 85px;
-}
-
-.timeline-header {
-    min-height: 35px;
-}
-
+/* Proposal preview banner */
 #preview-banner {
     background: #fff4df;
     border: 1px solid #e9c381;
     border-left: 4px solid #cc8928;
     border-radius: 8px;
-    padding: 16px 20px;
-    margin: 20px 0;
     color: #805318;
 }
 
@@ -482,10 +444,7 @@ footer {
     letter-spacing: 1px;
 }
 
-#preview-banner p {
-    margin: 8px 0 12px;
-}
-
+/* Component colors and interaction states */
 .topbar {
     background: #102b50;
 }
@@ -548,12 +507,12 @@ input[type="checkbox"] {
     accent-color: var(--primary);
 }
 
+/* Schedule comparison controls */
 .preview-actions {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px;
 }
 
 .view-switch {
@@ -571,7 +530,6 @@ input[type="checkbox"] {
     color: #234c80;
     border: 1px solid transparent;
     border-radius: 5px;
-    padding: 9px 14px;
     font-size: 13px;
     font-weight: 600;
 }
@@ -597,22 +555,19 @@ input[type="checkbox"] {
     opacity: 0.6;
     cursor: not-allowed;
 }
-/* Compact dashboard header */
 
+/* Dashboard header and compact statistics */
 .page-heading {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: 16px;
 }
 
 .heading-controls {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 10px;
 }
 
 .heading-controls .stats {
@@ -624,7 +579,6 @@ input[type="checkbox"] {
 
 .heading-controls .stat {
     min-height: 0;
-    padding: 8px 12px;
     border-radius: 6px;
     display: flex;
     flex-direction: column-reverse;
@@ -633,7 +587,6 @@ input[type="checkbox"] {
 }
 
 .heading-controls .stat strong {
-    font-size: 23px;
     line-height: 1.1;
 }
 
@@ -669,8 +622,7 @@ input[type="checkbox"] {
     color: #a13e3e;
 }
 
-/* Dashboard spacing */
-
+/* Compact layout adjustments */
 .topbar {
     padding: 12px 28px;
 }
@@ -786,7 +738,6 @@ main {
 }
 
 /* Travel and lunch timeline blocks */
-
 .travel-block,
 .lunch-block {
     position: absolute;

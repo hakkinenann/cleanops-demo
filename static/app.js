@@ -1,15 +1,31 @@
-let schedule = null;
+/**
+ * Frontend logic for the CleanOps demo.
+ *
+ * Handles API communication, schedule visualization,
+ * absence reporting and schedule proposal management.
+ *
+ * Scheduling and optimization are performed by the backend.
+ * The user interface is presented in Finnish.
+ */
+
+// Application state
 let activeProposal = null;
 let busy = false;
 let scheduleView = "proposed";
 
 const $ = id => document.getElementById(id);
 
+// Timeline configuration
 const START_HOUR = 8;
 const END_HOUR = 17;
 const TOTAL_MINUTES = (END_HOUR - START_HOUR) * 60;
 
 
+// API and UI utilities
+
+/**
+ * Escape dynamic text before inserting it into HTML.
+ */
 function escapeHtml(value) {
     return String(value ?? "")
         .replaceAll("&", "&amp;")
@@ -55,6 +71,10 @@ function notify(message, error = false) {
 }
 
 
+/**
+ * Disable relevant UI controls during asynchronous operations
+ * to prevent conflicting or duplicate actions.
+ */
 function setBusy(value) {
     busy = value;
 
@@ -76,6 +96,7 @@ function setBusy(value) {
 }
 
 
+// Date, time and positioning helpers
 function formatDate(value) {
     return new Date(value + "T12:00:00")
         .toLocaleDateString("fi-FI", {
@@ -111,21 +132,16 @@ function minutesToClock(value) {
 
 
 function endTime(visit) {
-    const end = minutes(visit.start_time)
-        + visit.duration_minutes;
-
-    const hours = String(
-        Math.floor(end / 60)
-    ).padStart(2, "0");
-
-    const mins = String(
-        end % 60
-    ).padStart(2, "0");
-
-    return `${hours}:${mins}`;
+    return minutesToClock(
+        minutes(visit.start_time) + visit.duration_minutes
+    );
 }
 
 
+/**
+ * Convert a start time and duration in minutes into
+ * percentage-based positions on the daily timeline.
+ */
 function position(start, duration) {
     return {
         left: (start - START_HOUR * 60)
@@ -136,6 +152,7 @@ function position(start, duration) {
 }
 
 
+// Employee display helpers
 function employeeName(id) {
     if (id === null || id === undefined) {
         return "Ei tekijää";
@@ -153,6 +170,13 @@ function transportLabel(mode) {
         : "Julkinen liikenne";
 }
 
+
+// Schedule preview helpers
+
+/**
+ * Determine whether the proposed schedule is currently displayed
+ * instead of the accepted schedule.
+ */
 function isProposedView() {
     return activeProposal !== null
         && scheduleView === "proposed";
@@ -193,15 +217,14 @@ function renderTimelineBlocks(track, employee) {
         const end = start + block.duration_minutes;
 
         const pos = position(
-                start,
-                block.duration_minutes
+            start,
+            block.duration_minutes
         );
 
         element.style.left = `${pos.left}%`;
         element.style.width = `${pos.width}%`;
 
-        element.textContent =
-            `${block.duration_minutes} min`;
+        element.textContent = String(block.duration_minutes);
 
         const label = isTravel
             ? `Siirtymä (${transportLabel(employee.transport_mode)})`
@@ -229,6 +252,7 @@ function displayedAbsences() {
 }
 
 
+// Schedule and employee rendering
 function renderStats() {
     const absences = displayedAbsences();
 
@@ -251,16 +275,22 @@ function renderStats() {
         ).length;
 
     for (const id of ["absent-employees", "uncovered-visits"]) {
-    const element = $(id);
+        const element = $(id);
 
-    element.closest(".stat").classList.toggle(
-        "stat-alert",
-        Number(element.textContent) > 0
-    );
+        element.closest(".stat").classList.toggle(
+            "stat-alert",
+            Number(element.textContent) > 0
+        );
+    }
 }
-}
 
 
+/**
+ * Render employee shifts, cleaning visits, absences,
+ * travel times and lunch breaks on the daily timeline.
+ *
+ * Changed visit assignments are highlighted in proposal view.
+ */
 function renderTimeline() {
     const container = $("schedule");
     const absences = displayedAbsences();
@@ -277,6 +307,7 @@ function renderTimeline() {
     const hours = document.createElement("div");
     hours.className = "timeline-track";
 
+    // Build the hourly timeline header.
     for (let hour = START_HOUR; hour <= END_HOUR; hour++) {
         const marker = document.createElement("span");
 
@@ -284,7 +315,7 @@ function renderTimeline() {
         marker.textContent = `${hour}:00`;
 
         marker.style.left =
-            `${(hour - START_HOUR) / 9 * 100}%`;
+            `${(hour - START_HOUR) / (END_HOUR - START_HOUR) * 100}%`;
 
         if (hour === END_HOUR) {
             marker.style.transform = "translateX(-100%)";
@@ -296,6 +327,7 @@ function renderTimeline() {
     header.append(label, hours);
     container.appendChild(header);
 
+    // Create a timeline row for each employee.
     for (const employee of schedule.employees) {
         const row = document.createElement("div");
         row.className = "timeline-row";
@@ -418,7 +450,7 @@ function renderTimeline() {
                         !== visit.assigned_employee_id
                 ) {
                     block.classList.add("changed");
-                    }
+                }
 
                 block.style.left =
                     `${visitPosition.left}%`;
@@ -491,6 +523,7 @@ function renderAbsenceOptions() {
 }
 
 
+// Proposal details and uncovered visits
 function translateReason(reason) {
     const translations = {
         "Original employee is absent.":
@@ -629,6 +662,7 @@ function renderUncoveredVisits() {
 }
 
 
+// Site details and translations
 const detailTranslations = {
     "Clean shower walls carefully.":
         "Puhdista suihkuseinät huolellisesti.",
@@ -780,6 +814,8 @@ function showSiteDetails(item) {
     $("site-dialog").showModal();
 }
 
+
+// View management and rendering
 function renderScheduleView() {
     const hasProposal = activeProposal !== null;
     const proposed = isProposedView();
@@ -822,6 +858,7 @@ function render() {
     setBusy(busy);
 }
 
+// Schedule loading and proposal actions
 async function loadSchedule() {
     localStorage.setItem(
         "cleanops_selected_date",
@@ -841,6 +878,12 @@ async function loadSchedule() {
 }
 
 
+/**
+ * Request an optimized schedule proposal for selected absences
+ * and display it for supervisor review.
+ *
+ * The current schedule remains unchanged until acceptance.
+ */
 async function generateProposal() {
     if (busy || activeProposal) {
         return;
@@ -891,6 +934,10 @@ async function generateProposal() {
 }
 
 
+/**
+ * Accept the active proposal on the server and reload
+ * the updated schedule.
+ */
 async function acceptProposal() {
     if (busy || !activeProposal) {
         return;
@@ -917,6 +964,10 @@ async function acceptProposal() {
 }
 
 
+/**
+ * Discard the active proposal without modifying
+ * the accepted schedule.
+ */
 async function rejectProposal() {
     if (busy || !activeProposal) {
         return;
@@ -977,6 +1028,7 @@ async function resetSchedule() {
 }
 
 
+// Application initialization
 async function initialize() {
     setBusy(true);
 
@@ -992,20 +1044,18 @@ async function initialize() {
             $("date-select").appendChild(option);
         }
 
-        const savedDate = localStorage.getItem(
-    "cleanops_selected_date"
-);
+        // Restore the previously selected date if it is still available.
+        const savedDate = localStorage.getItem("cleanops_selected_date");
+        const dateSelect = $("date-select");
 
-    const dateSelect = $("date-select");
-
-    if (
-        savedDate &&
-        Array.from(dateSelect.options).some(
-            option => option.value === savedDate
-        )
-    ) {
-    dateSelect.value = savedDate;
-    }   
+        if (
+            savedDate &&
+            Array.from(dateSelect.options).some(
+                option => option.value === savedDate
+            )
+        ) {
+            dateSelect.value = savedDate;
+        }
 
         await loadSchedule();
 
@@ -1018,6 +1068,7 @@ async function initialize() {
 }
 
 
+// UI event handlers
 $("date-select").addEventListener("change", async () => {
     setBusy(true);
 
@@ -1026,7 +1077,9 @@ $("date-select").addEventListener("change", async () => {
         $("notification").hidden = true;
 
     } catch (error) {
-        $("date-select").value = schedule.date;
+        if (schedule) {
+            $("date-select").value = schedule.date;
+        }
         notify(error.message, true);
 
     } finally {

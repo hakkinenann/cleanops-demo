@@ -1,9 +1,24 @@
-from datetime import date, time
-from app.models import Employee, Site, CleaningVisit
-from app.models import TravelTime, TransportMode
-from datetime import timedelta
-from ortools.sat.python import cp_model
+"""Constraint-based optimization for daily cleaning schedules.
+
+Uses OR-Tools CP-SAT to reassign cleaning visits while respecting
+employee availability, working hours, site eligibility, travel
+times and lunch breaks.
+
+Optimization priorities are applied lexicographically.
+"""
+
+from datetime import date, time, timedelta
 from itertools import combinations
+
+from ortools.sat.python import cp_model
+
+from app.models import (
+    Employee,
+    Site,
+    CleaningVisit,
+    TravelTime,
+    TransportMode,
+)
 
 
 def time_to_minutes(clock_time: time) -> int:
@@ -11,6 +26,12 @@ def time_to_minutes(clock_time: time) -> int:
 
 
 def is_eligible(employee: Employee, site: Site) -> bool:
+    """Check employee availability and suitability for a site.
+
+    Complex sites require previous experience at the site
+    or qualification for complex cleaning assignments.
+    """
+        
     if employee.is_absent:
         return False
 
@@ -34,6 +55,7 @@ def fits_working_hours(
         visit_start >= time_to_minutes(employee.shift_start)
         and visit_end <= time_to_minutes(employee.shift_end)
     )
+
 
 def get_travel_minutes(
     from_site_id: int,
@@ -64,9 +86,15 @@ def get_travel_minutes(
         f"Unsupported transport mode: {transport_mode}"
     )
 
+
 def build_travel_lookup(
     travel_times: list[TravelTime]
 ) -> dict[tuple[int, int], TravelTime]:
+    """Build a symmetric lookup table for travel times.
+
+    Travel times are assumed to be identical in both directions.
+    Duplicate site pairs are rejected to prevent ambiguous data.
+    """
 
     lookup = {}
 
@@ -83,12 +111,19 @@ def build_travel_lookup(
 
     return lookup
 
+
 def can_combine_visits(
     employee: Employee,
     visit_a: CleaningVisit,
     visit_b: CleaningVisit,
     travel_lookup: dict[tuple[int, int], TravelTime]
 ) -> bool:
+    """Check whether two visits can fit into the same schedule.
+
+    Visits must not overlap, and sufficient travel time must
+    be available between them. Lunch breaks, eligibility and
+    working hours are handled by separate constraints.
+    """
 
     if visit_a.date != visit_b.date:
         raise ValueError("Visits must belong to the same date")
@@ -117,11 +152,17 @@ def can_combine_visits(
 
     return first_end + travel_minutes <= second_start
 
+
 def count_recent_reschedules(
     site: Site,
     reference_date: date,
     days: int = 30
 ) -> int:
+    """Count previous reschedules within the specified lookback period.
+
+    Defaults to 30 days and excludes the reference date itself.
+    """
+        
     if days < 0:
         raise ValueError("Days must be non-negative")
 
@@ -133,6 +174,7 @@ def count_recent_reschedules(
         if cutoff_date <= reschedule_date < reference_date
     )
 
+
 def add_lunch_break_constraints(
     model: cp_model.CpModel,
     employees: list[Employee],
@@ -141,6 +183,14 @@ def add_lunch_break_constraints(
     travel_lookup: dict[tuple[int, int], TravelTime],
     lunch_minutes: int = 30
 ) -> None:
+    """Require a lunch break for employees with multiple visits.
+
+    At least one gap between consecutive assigned visits must
+    accommodate both travel and the required lunch break.
+
+    The default lunch break is 30 minutes. Employees with fewer
+    than two assigned visits are not subject to this constraint.
+    """
 
     sorted_visits = sorted(
         visits,
@@ -185,6 +235,9 @@ def add_lunch_break_constraints(
                 if gap < travel_minutes + lunch_minutes:
                     continue
 
+                # A potential lunch break is valid only if both
+                # visits are assigned to the employee and no other
+                # assigned visit occurs between them.
                 lunch = model.new_bool_var(
                     f"lunch_{employee.id}_"
                     f"{first.id}_{second.id}"
@@ -207,6 +260,8 @@ def add_lunch_break_constraints(
 
                 lunch_options.append(lunch)
 
+        # A lunch break becomes mandatory when the employee
+        # has at least two assigned visits.
         needs_lunch = model.new_bool_var(
             f"needs_lunch_{employee.id}"
         )
@@ -228,6 +283,7 @@ def maximize_and_lock(
     solver: cp_model.CpSolver,
     objective: cp_model.LinearExpr | int
 ) -> int:
+    """Maximize an objective and lock its optimal value."""
 
     model.maximize(objective)
 
@@ -240,15 +296,20 @@ def maximize_and_lock(
 
     best_value = solver.value(objective)
 
+    # Preserve the optimal value of this objective so that
+    # lower-priority objectives cannot weaken the result.
     model.add(objective == best_value)
 
     return best_value
+
 
 def minimize_and_lock(
     model: cp_model.CpModel,
     solver: cp_model.CpSolver,
     objective: cp_model.LinearExpr | int
 ) -> int:
+    """Minimize an objective and lock its optimal value."""
+
     model.minimize(objective)
 
     status = solver.solve(model)
@@ -257,9 +318,13 @@ def minimize_and_lock(
         raise RuntimeError("Could not find an optimal solution")
 
     best_value = solver.value(objective)
+
+    # Preserve the optimal value of this objective so that
+    # lower-priority objectives cannot weaken the result.
     model.add(objective == best_value)
 
     return best_value
+
 
 def build_travel_objective(
     model: cp_model.CpModel,
@@ -268,6 +333,11 @@ def build_travel_objective(
     assignments: dict,
     travel_lookup: dict[tuple[int, int], TravelTime]
 ) -> cp_model.LinearExpr | int:
+    """Build an objective representing total travel time between sites.
+    
+    Only travel between consecutive assigned visits is counted.
+    Travel to the first site and from the last site is excluded.
+    """
 
     sorted_visits = sorted(
         visits,
@@ -302,6 +372,9 @@ def build_travel_objective(
                     for visit in sorted_visits[i + 1:j]
                 ]
 
+                # This variable is true only when both visits are
+                # assigned to the employee and no intermediate
+                # visit is assigned to the same employee.
                 consecutive = model.new_bool_var(
                     f"travel_{employee.id}_"
                     f"{first_visit.id}_{second_visit.id}"
@@ -341,12 +414,22 @@ def build_travel_objective(
 
     return sum(travel_terms)
 
+
 def optimize_schedule(
     employees: list[Employee],
     sites: list[Site],
     visits: list[CleaningVisit],
     travel_times: list[TravelTime]
 ) -> dict[int, int | None]:
+    """Find an optimal assignment of employees to cleaning visits.
+
+    Higher-priority objectives are optimized and locked before
+    lower-priority objectives are considered.
+
+    Returns a mapping of visit IDs to employee IDs.
+    Uncovered visits are represented by None.
+    """
+    
     visit_dates = {visit.date for visit in visits}
     if len(visit_dates) > 1:
         raise ValueError("All visits must belong to the same date")
@@ -361,6 +444,7 @@ def optimize_schedule(
 
     assignments = {}
 
+    # Create one binary decision variable per employee-visit pair.
     for employee in employees:
         for visit in visits:
             assignments[employee.id, visit.id] = (
@@ -369,6 +453,7 @@ def optimize_schedule(
                 )
             )
 
+    # Exclude assignments that violate eligibility or working hours.
     for employee in employees:
         for visit in visits:
             site = sites_by_id[visit.site_id]
@@ -381,6 +466,8 @@ def optimize_schedule(
                     assignments[employee.id, visit.id] == 0
                 )
 
+    # Each visit may have at most one assigned employee.
+    # Leaving a visit uncovered is allowed.
     for visit in visits:
         model.add(
             sum(
@@ -388,6 +475,9 @@ def optimize_schedule(
                 for employee in employees
             ) <= 1
         )
+    
+    # Prevent overlapping visits and assignments with
+    # insufficient travel time between sites.
     for employee in employees:
         for visit_a, visit_b in combinations(visits, 2):
 
@@ -403,7 +493,8 @@ def optimize_schedule(
                     <= 1
                 )
 
-    # Ensure a lunch break between consecutive visits
+    # Require at least one lunch break for employees
+    # with two or more assigned visits.
     add_lunch_break_constraints(
         model,
         employees,
@@ -480,7 +571,7 @@ def optimize_schedule(
 
     minimize_and_lock(model, solver, floater_minutes)
 
-# Priority 6: Minimize total travel time
+    # Priority 6: Minimize total travel time
     total_travel_minutes = build_travel_objective(
         model,
         employees,
@@ -494,8 +585,6 @@ def optimize_schedule(
         solver,
         total_travel_minutes
     )
-
-
     
     result = {
         visit.id: None for visit in visits

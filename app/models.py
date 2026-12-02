@@ -1,3 +1,9 @@
+"""Core data models for cleaning operations and schedule optimization.
+
+Defines employees, customer sites, cleaning visits, work shifts
+and travel times used throughout the application.
+"""
+
 from dataclasses import dataclass, field
 from datetime import date, time
 from enum import Enum
@@ -10,6 +16,7 @@ class TransportMode(str, Enum):
 
 @dataclass
 class Employee:
+    """Represent an employee's working hours, availability and capabilities."""
     id: int
     name: str
     shift_start: time
@@ -19,8 +26,14 @@ class Employee:
     is_absent: bool = False
     qualified_for_complex_sites: bool = False
 
+
 @dataclass
 class Site:
+    """Represent a customer site and its cleaning requirements.
+
+    Stores employee familiarity, cleaning instructions,
+    customer feedback and rescheduling history.
+    """
     id: int
     name: str
     regular_employee_id: int | None
@@ -45,12 +58,16 @@ class Site:
     )
 
     employee_notes: list[str] = field(
-    default_factory=list
+        default_factory=list
     )
     
 
 @dataclass
 class CleaningVisit:
+    """Represent a cleaning appointment with a fixed date and start time.
+
+    An employee ID of None indicates an uncovered visit.
+    """
     id: int
     site_id: int
     date: date
@@ -62,8 +79,10 @@ class CleaningVisit:
         if self.duration_minutes <= 0:
             raise ValueError("Visit duration must be positive")
 
+
 @dataclass
 class TravelTime:
+    """Represent estimated travel times between two sites by transport mode."""
     from_site_id: int
     to_site_id: int
     car_minutes: int
@@ -73,8 +92,10 @@ class TravelTime:
         if self.car_minutes < 0 or self.public_transport_minutes < 0:
             raise ValueError("Travel time must be non-negative")
 
+
 @dataclass
 class WorkShift:
+    """Represent an employee's scheduled working hours for a specific date."""
     employee_id: int
     date: date
     start_time: time

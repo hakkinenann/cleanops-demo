@@ -1,3 +1,11 @@
+"""Small fictional dataset for automated testing.
+
+Provides a fixed set of employees, customer sites, cleaning visits
+and travel times for testing scheduling and optimization logic.
+
+The interactive demo uses the larger dataset in scenario_data.py.
+"""
+
 from datetime import date, time
 from app.models import (
     Employee,

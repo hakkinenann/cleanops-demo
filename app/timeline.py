@@ -1,3 +1,9 @@
+"""Generate travel and lunch blocks for the schedule timeline.
+
+Transforms employee visit assignments into additional timeline
+elements for visualization in the user interface.
+"""
+
 from dataclasses import dataclass
 from datetime import time
 
@@ -19,6 +25,7 @@ LUNCH_MINUTES = 30
 
 @dataclass
 class TimelineBlock:
+    """Represent a travel or lunch block on an employee's timeline."""
     employee_id: int
     type: str
     start_time: time
@@ -38,6 +45,13 @@ def build_timeline_blocks(
     travel_times: list[TravelTime],
     absent_employee_ids: list[int] | None = None
 ) -> list[TimelineBlock]:
+    """Generate travel and lunch blocks between assigned visits.
+
+    Travel is placed immediately after the preceding visit.
+    A lunch break is placed in the first suitable gap after travel.
+
+    Absent employees are excluded from timeline block generation.
+    """
 
     absent_ids = set(absent_employee_ids or [])
 
@@ -66,6 +80,7 @@ def build_timeline_blocks(
 
         lunch_added = False
 
+        # Process consecutive visits in chronological order.
         for first, second in zip(
             assigned_visits,
             assigned_visits[1:]
@@ -109,6 +124,8 @@ def build_timeline_blocks(
                     )
                 )
 
+            # Place one lunch break in the first gap that
+            # has sufficient time remaining after travel.
             if (
                 not lunch_added
                 and travel_end + LUNCH_MINUTES <= second_start

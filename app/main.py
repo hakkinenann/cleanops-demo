@@ -1,28 +1,36 @@
+"""FastAPI application for daily cleaning operations management.
+
+Provides API endpoints for viewing schedules, reporting absences,
+generating schedule proposals and accepting or rejecting changes.
+
+Each browser session has independent in-memory demo state.
+No external systems or persistent databases are used.
+"""
+
 from pathlib import Path
 from dataclasses import replace
 from datetime import date, timedelta
 from threading import RLock
 from uuid import uuid4
 from time import monotonic
-from app.timeline import build_timeline_blocks
 
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from app.timeline import build_timeline_blocks
 from app.scenario_data import (
     DEMO_START_DATE,
     employees,
     sites,
     travel_times,
     get_daily_employees,
-    get_daily_visits
+    get_daily_visits,
 )
-
 from app.scheduling_service import (
     create_schedule_proposal,
-    apply_schedule_proposal
+    apply_schedule_proposal,
 )
 
 
@@ -51,11 +59,14 @@ sites_by_id = {
     for site in sites
 }
 
+# Session state is stored in memory and expires after
+# 24 hours of inactivity.
 SESSION_COOKIE = "cleanops_session"
 SESSION_LIFETIME = 24 * 60 * 60
 
 sessions = {}
 
+# Protect shared in-memory state from concurrent access.
 state_lock = RLock()
 
 
@@ -69,6 +80,7 @@ class ResetRequest(BaseModel):
 
 
 def remove_expired_sessions() -> None:
+    """Remove sessions that have exceeded the inactivity limit."""
 
     now = monotonic()
 
@@ -84,6 +96,13 @@ def remove_expired_sessions() -> None:
 
 @app.middleware("http")
 async def session_middleware(request: Request, call_next):
+    """Maintain independent demo state for each browser session.
+
+    API requests reuse an existing session or create a new one.
+    Session identifiers are stored in HTTP-only cookies.
+
+    Static files do not require session management.
+    """
 
     if not request.url.path.startswith("/api/"):
         return await call_next(request)
@@ -120,6 +139,7 @@ async def session_middleware(request: Request, call_next):
         secure=request.url.scheme == "https"
     )
 
+    # Prevent caching of session-specific API responses.
     response.headers["Cache-Control"] = "no-store"
 
     return response
@@ -143,6 +163,11 @@ def get_daily_state(
     session: dict,
     selected_date: date
 ) -> dict:
+    """Retrieve or initialize the schedule state for a selected date.
+
+    Each session receives its own copies of the original demo visits,
+    allowing schedule changes without affecting other sessions.
+    """
 
     validate_date(selected_date)
 
@@ -166,6 +191,7 @@ def clear_daily_proposals(
     session: dict,
     selected_date: date
 ) -> None:
+    """Remove all pending proposals for the selected date."""
 
     pending_proposals = session["pending_proposals"]
 
@@ -187,6 +213,7 @@ def root():
 
 @app.get("/api/dates")
 def get_dates():
+    """Return the available dates in the demo period."""
 
     return {
         "dates": DEMO_DATES
@@ -198,6 +225,11 @@ def get_schedule(
     selected_date: date,
     session: dict = Depends(get_session)
 ):
+    """Return the current schedule for the selected date.
+
+    Includes employee availability, cleaning visits, site details,
+    travel and lunch blocks, and schedule statistics.
+    """
 
     with state_lock:
 
@@ -281,6 +313,13 @@ def generate_proposal(
     request: ProposalRequest,
     session: dict = Depends(get_session)
 ):
+    """Generate an optimized schedule proposal for reported absences.
+
+    Existing absences are preserved. The proposal is stored for
+    review without modifying the current schedule.
+
+    Only the latest proposal for a selected date is retained.
+    """
 
     with state_lock:
 
@@ -290,6 +329,7 @@ def generate_proposal(
             request.date
         )
 
+        # Combine previously accepted absences with newly reported ones.
         absent_ids = sorted(
             set(state["absent_employee_ids"])
             | set(request.absent_employee_ids)
@@ -322,6 +362,7 @@ def generate_proposal(
 
         proposal_id = str(uuid4())
 
+        # Store the schedule revision to detect outdated proposals.
         session["pending_proposals"][proposal_id] = {
             "date": request.date,
             "revision": state["revision"],
@@ -349,6 +390,11 @@ def accept_proposal(
     proposal_id: str,
     session: dict = Depends(get_session)
 ):
+    """Accept a pending proposal and update the current schedule.
+
+    The proposal must belong to the current session and match
+    the current schedule revision.
+    """
 
     with state_lock:
 
@@ -366,6 +412,7 @@ def accept_proposal(
 
         state = get_daily_state(session, selected_date)
 
+        # Prevent outdated proposals from overwriting newer schedules.
         if state["revision"] != entry["revision"]:
 
             raise HTTPException(
@@ -400,6 +447,7 @@ def reject_proposal(
     proposal_id: str,
     session: dict = Depends(get_session)
 ):
+    """Discard a pending proposal without changing the current schedule."""
 
     with state_lock:
 
@@ -421,6 +469,11 @@ def reset_schedule(
     request: ResetRequest,
     session: dict = Depends(get_session)
 ):
+    """Restore the original demo schedule for the selected date.
+
+    Clears accepted absences and pending proposals without
+    affecting other dates or browser sessions.
+    """
 
     with state_lock:
 

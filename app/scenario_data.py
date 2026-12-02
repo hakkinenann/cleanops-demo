@@ -1,3 +1,14 @@
+"""Generate fictional data for a five-day cleaning operations demo.
+
+Includes employees, work shifts, customer sites, cleaning visits
+and estimated travel times.
+
+The generated schedule is reproducible and designed to demonstrate
+different employee absence and rescheduling scenarios.
+
+All customer and employee records are fictional.
+"""
+
 from dataclasses import replace
 from datetime import date, time, timedelta
 from itertools import combinations
@@ -9,7 +20,7 @@ from app.models import (
     CleaningVisit,
     TravelTime,
     TransportMode,
-    WorkShift
+    WorkShift,
 )
 
 
@@ -17,6 +28,9 @@ DEMO_START_DATE = date(2026, 11, 30)
 
 
 def create_employees() -> list[Employee]:
+    """Create fictional employees with varying working hours,
+    transport modes, qualifications and floater roles.
+    """
     return [
         Employee(
             1, "Emma", time(8), time(16),
@@ -69,6 +83,11 @@ def create_employees() -> list[Employee]:
 def create_work_shifts(
     employees: list[Employee]
 ) -> list[WorkShift]:
+    """Generate employee work shifts for the five-day demo period.
+
+    Selected employees have days off to demonstrate varying
+    daily staff availability.
+    """
 
     working_days = {
         6: [0, 2, 4],
@@ -103,7 +122,16 @@ def create_demo_schedule(
     employees: list[Employee],
     work_shifts: list[WorkShift]
 ) -> tuple[list[Site], list[CleaningVisit]]:
+    """Generate customer sites and their initial cleaning visits.
 
+    The schedule includes recurring and one-time cleaning assignments,
+    varying visit durations, customer feedback, site familiarity
+    and rescheduling history.
+
+    A fixed random seed ensures reproducible demo data.
+    """
+
+    # Keep demo scenarios reproducible across application restarts.
     rng = Random(42)
 
     sites = []
@@ -221,7 +249,9 @@ def create_demo_schedule(
                     [120, 150, 180, 240]
                 )
 
-                # Includes travel and a 30-minute lunch.
+                # Reserve 75 minutes for travel and a lunch break.
+                # This accommodates the longest demo travel time
+                # of 45 minutes and a 30-minute lunch.
                 afternoon_start = (
                     shift_start
                     + morning_duration
@@ -249,6 +279,8 @@ def create_demo_schedule(
 
             for slot_index, (start, duration) in enumerate(daily_slots):
 
+                # Group most visits geographically while introducing
+                # occasional travel between different districts.
                 district_index = (employee.id - 1) % len(districts)
 
                 if slot_index == 1 and (employee.id + day_index) % 3 == 0:
@@ -256,6 +288,8 @@ def create_demo_schedule(
 
                 site_id = 100 + visit_id
 
+                # Floaters handle one-time cleaning assignments.
+                # Other employees primarily serve recurring customers.
                 is_one_time = (
                     employee.is_floater
                     or rng.random() < 0.15
@@ -279,6 +313,8 @@ def create_demo_schedule(
                             ])
                         )
 
+                # Ensure that the original employee is eligible
+                # to perform the generated cleaning visit.
                 if (
                     is_complex
                     and employee.id not in familiar_ids
@@ -367,6 +403,13 @@ def create_demo_schedule(
 def create_travel_times(
     sites: list[Site]
 ) -> list[TravelTime]:
+    """Generate simplified travel time estimates between customer sites.
+
+    Travel times depend on the transport mode and whether the
+    sites are located in the same district.
+
+    Estimates are symmetric and do not use real routing data.
+    """
 
     travel_times = []
 
@@ -391,6 +434,7 @@ def create_travel_times(
     return travel_times
 
 
+# Initialize the shared baseline demo data when the module is imported.
 employees = create_employees()
 work_shifts = create_work_shifts(employees)
 
@@ -405,6 +449,10 @@ travel_times = create_travel_times(sites)
 def get_daily_employees(
     selected_date: date
 ) -> list[Employee]:
+    """Return employee copies with working hours for the selected date.
+
+    Employees without a scheduled shift are excluded.
+    """
 
     shifts_by_employee = {
         shift.employee_id: shift

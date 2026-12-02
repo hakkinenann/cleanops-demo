@@ -1,20 +1,28 @@
+"""Service layer for handling employee absences and schedule proposals.
+
+Connects the scheduling optimizer with the application by creating
+proposals, explaining assignment changes and applying approved schedules.
+
+The original schedule remains unchanged until a proposal is applied.
+"""
+
 from dataclasses import dataclass, replace
 
 from app.models import (
     Employee,
     Site,
     CleaningVisit,
-    TravelTime
+    TravelTime,
 )
-
 from app.optimizer import (
     optimize_schedule,
-    count_recent_reschedules
+    count_recent_reschedules,
 )
 
 
 @dataclass
 class VisitChange:
+    """Describe a changed or uncovered visit in a schedule proposal."""
     visit_id: int
     site_id: int
     site_name: str
@@ -29,6 +37,7 @@ class VisitChange:
 
 @dataclass
 class ScheduleProposal:
+    """Represent a proposed schedule with assignments, changes and summary statistics."""
     absent_employee_ids: list[int]
     total_visits: int
     covered_visits: int
@@ -60,6 +69,11 @@ def build_change_reasons(
     proposed_employee: Employee | None,
     absent_employee_ids: set[int]
 ) -> list[str]:
+    """Generate readable explanations for a proposed assignment for user.
+
+    Uncovered visits include instructions to contact the customer
+    and arrange a new appointment.
+    """
 
     reasons = []
 
@@ -120,6 +134,14 @@ def create_schedule_proposal(
     travel_times: list[TravelTime],
     absent_employee_ids: list[int]
 ) -> ScheduleProposal:
+    """Create an optimized schedule proposal for employee absences.
+
+    Existing and newly reported absences are taken into account.
+    The proposal includes updated assignments, explanations for
+    changed or uncovered visits and summary statistics.
+
+    Original employees and visits are not modified.
+    """
 
     employee_ids = {
         employee.id
@@ -131,6 +153,7 @@ def create_schedule_proposal(
     if not requested_absences.issubset(employee_ids):
         raise ValueError("Unknown absent employee ID")
 
+    # Create updated employee copies while preserving existing absences.
     updated_employees = [
         replace(
             employee,
@@ -158,6 +181,7 @@ def create_schedule_proposal(
         for site in sites
     }
 
+    # Optimize the schedule without modifying the original visits.
     assignments = optimize_schedule(
         updated_employees,
         sites,
@@ -167,6 +191,8 @@ def create_schedule_proposal(
 
     changes = []
 
+    # Include changed assignments and all uncovered visits
+    # in the proposal details.
     for visit in visits:
 
         proposed_employee_id = assignments[visit.id]
@@ -240,6 +266,13 @@ def apply_schedule_proposal(
     visits: list[CleaningVisit],
     proposal: ScheduleProposal
 ) -> list[CleaningVisit]:
+    """Apply a schedule proposal by creating updated visit copies.
+
+    Validate that the proposal contains assignments for exactly
+    the same visit IDs as the current schedule.
+
+    The original visit objects remain unchanged.
+    """
 
     visit_ids = {
         visit.id
