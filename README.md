@@ -7,6 +7,16 @@ CleanOps helps supervisors respond to unexpected employee absences by generating
 
 **Want to try the demo?** See the [Quick Start Guide](QUICKSTART.md) for installation and testing instructions.
 
+## Live Demo
+
+https://cleanops-demo.onrender.com/
+
+No login credentials are required.
+
+The application is hosted on Render's free tier.
+The initial loading time may be longer after
+a period of inactivity.
+
 ## Background
 
 Unexpected employee absences can create significant challenges in cleaning operations, especially when reported shortly before the working day begins.

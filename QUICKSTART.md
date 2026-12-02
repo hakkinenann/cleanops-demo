@@ -5,7 +5,7 @@
 
 The application can be tested directly in a browser.
 
-Demo URL: [To be added after deployment]
+Demo URL: https://cleanops-demo.onrender.com/
 
 No login credentials are required.
 
